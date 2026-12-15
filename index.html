@@ -103,7 +103,7 @@ function showSubjects(){el('chapterPanel').classList.add('hidden')}
 async function studentHeartbeat(){try{var r=await fetch('/api/student/heartbeat',{method:'POST',headers:studentToken?{Authorization:'Bearer '+studentToken}:{}});if(r.ok){var j=await r.json();if(j.token)studentToken=j.token}else if(r.status===401){studentToken='';if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('loginMessage').textContent=lang==='hi'?'सेशन समाप्त हो गया। दोबारा लॉगिन करें।':'Session expired. Please sign in again.'}}catch(e){}}
 async function studentLogout(){try{await fetch('/api/student/logout',{method:'POST',headers:studentToken?{Authorization:'Bearer '+studentToken}:{}})}catch(e){}studentToken='';sharedAccess=false;activeClass=0;if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('studentPassword').value='';el('loginMessage').textContent=''}
 el('studentLoginForm').addEventListener('submit',function(event){event.preventDefault();studentLogin()});
-restoreStudentSession();
+if(location.pathname==='/')restoreStudentSession();
 </script>
 <script>
 var A={
