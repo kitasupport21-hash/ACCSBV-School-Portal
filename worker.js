@@ -72,9 +72,15 @@ async function handle(req,env){
   const b=await body(req);
   if(String(b.password||"")!==env.ADMIN_PASSWORD)return json({error:"Incorrect dashboard password."},401);
   let row=await env.DB.prepare("SELECT id FROM admin_users WHERE login_id='owner'").first();
-  if(!row){const salt=uuid(),digest=await hashPassword(env.ADMIN_PASSWORD,salt),id=uuid();await env.DB.prepare("INSERT INTO admin_users(id,login_id,password_hash,password_salt,is_active) VALUES(?,'owner',?,?,1)").bind(id,digest,salt).run();row={id};}
-  else await env.DB.prepare("UPDATE admin_users SET is_active=1 WHERE id=?").bind(row.id).run();
-  return json({token:await sign({sub:row.id,type:"admin",exp:Date.now()+8*60*60*1000},env.AUTH_SECRET)});
+  if(!row){
+   const id=uuid(),salt=uuid(),placeholder=uuid();
+   await env.DB.prepare("INSERT INTO admin_users(id,login_id,password_hash,password_salt,is_active) VALUES(?,'owner',?,?,1)").bind(id,placeholder,salt).run();
+   row={id};
+  }else{
+   await env.DB.prepare("UPDATE admin_users SET is_active=1 WHERE id=?").bind(row.id).run();
+  }
+  const token=await sign({sub:row.id,type:"admin",exp:Date.now()+8*60*60*1000},env.AUTH_SECRET);
+  return json({token});
  }
  if(p==="/api/student/login"&&req.method==="POST"){
   if(!env.AUTH_SECRET)return json({error:"Student login is not configured yet."},503);
