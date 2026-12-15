@@ -120,7 +120,7 @@ async function handle(req,env){
   const a=await auth(req,env,"student");if(!a)return json({error:"Student login required."},401);
   const sid=text(u.searchParams.get("subject_id"),100),cls=await studentClass(env,a.sub);
   const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=? AND is_published=1").bind(sid).first();
-  if(!sub||!cls||sub.class_number!==cls.class_number)return json({error:"Subject not available."},403);
+  if(!sub||!cls||(cls.school_id!==SHARED_SCHOOL_ID&&sub.class_number!==cls.class_number))return json({error:"Subject not available."},403);
   const q=await env.DB.prepare("SELECT id,chapter_number,title_en,title_hi,content_en,content_hi FROM chapters WHERE subject_id=? AND is_published=1 ORDER BY chapter_number").bind(sid).all();
   return json({chapters:q.results||[]});
  }
@@ -128,7 +128,7 @@ async function handle(req,env){
   const a=await auth(req,env,"student");if(!a)return json({error:"Student login required."},401);
   const sid=text(u.searchParams.get("subject_id"),100),cls=await studentClass(env,a.sub);
   const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=? AND is_published=1").bind(sid).first();
-  if(!sub||!cls||sub.class_number!==cls.class_number)return json({error:"Subject not available."},403);
+  if(!sub||!cls||(cls.school_id!==SHARED_SCHOOL_ID&&sub.class_number!==cls.class_number))return json({error:"Subject not available."},403);
   const q=await env.DB.prepare("SELECT id,title,resource_type,exam_year,language,file_url,content_en,content_hi,is_verified FROM study_resources WHERE subject_id=? AND class_number=? AND is_published=1 AND (resource_type NOT IN ('question_paper','answer_key') OR is_verified=1) ORDER BY exam_year DESC,created_at DESC").bind(sid,cls.class_number).all();
   return json({resources:q.results||[]});
  }
