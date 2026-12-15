@@ -53,7 +53,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <section id="adminRoot" class="hidden"></section>
 </main><footer>ACCSBV Jhilmil Colony · Student learning portal</footer>
 <script>
-var lang='en',studentToken='',studentClass=0,sharedAccess=false,activeClass=0,adminToken='',onlineTimer=null,adminTab='overview';
+var lang='en',studentToken='',studentClass=0,sharedAccess=false,activeClass=0,adminToken='',onlineTimer=null,adminTimer=null,adminTab='overview';
 var W={
 en:{tag:'Your learning space · Classes 6–12 · CBSE',login:'Student Login',help:'Enter School ID 1001105 and any password to continue.',id:'School ID',pass:'Password',loginBtn:'Login',welcome:'Welcome',hint:'Choose your class below to open study material.',logout:'Logout',back:'← Back',subjects:'Subjects',chapters:'Chapters',resources:'Study material',emptySubjects:'No published subjects yet.',emptyChapters:'No published chapters yet.',emptyResources:'No published material yet.',open:'Open',class:'Class'},
 hi:{tag:'आपकी पढ़ाई की जगह · कक्षा 6–12 · CBSE',login:'विद्यार्थी लॉगिन',help:'School ID 1001105 डालें और कोई भी पासवर्ड लिखें।',id:'School ID',pass:'पासवर्ड',loginBtn:'लॉगिन',welcome:'स्वागत है',hint:'पढ़ाई की सामग्री देखने के लिए नीचे अपनी कक्षा चुनें।',logout:'लॉगआउट',back:'← वापस',subjects:'विषय',chapters:'अध्याय',resources:'पढ़ाई की सामग्री',emptySubjects:'अभी कोई विषय प्रकाशित नहीं है।',emptyChapters:'अभी कोई अध्याय प्रकाशित नहीं है।',emptyResources:'अभी सामग्री प्रकाशित नहीं है।',open:'खोलें',class:'कक्षा'}
@@ -76,9 +76,11 @@ async function studentLogin(){
  el('loginMessage').textContent=lang==='hi'?'लॉगिन हो रहा है…':'Signing in…';if(button){button.disabled=true;button.textContent=lang==='hi'?'कृपया रुकें…':'Please wait…'}
  try{var j=await api('/student/login',{school_id:schoolId,password:password});
  if(!j.token||!j.student)throw new Error('Login server response was incomplete.');
- studentToken=j.token;studentClass=j.student.class_number;sharedAccess=!!j.student.shared_access;activeClass=0;el('studentLogin').classList.add('hidden');el('studentHome').classList.remove('hidden');el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+j.student.full_name;el('loginMessage').textContent='';renderOwnClass();studentHeartbeat();if(onlineTimer)clearInterval(onlineTimer);onlineTimer=setInterval(studentHeartbeat,60000)
+ activateStudentSession(j.student,j.token)
  }catch(e){el('loginMessage').textContent=e.message||'Login failed. Please try again.'}finally{if(button){button.disabled=false;button.textContent=W[lang].loginBtn}}
 }
+function activateStudentSession(student,token){studentToken=token||'';studentClass=student.class_number||0;sharedAccess=!!student.shared_access;activeClass=0;el('studentLogin').classList.add('hidden');el('studentHome').classList.remove('hidden');el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+student.full_name;el('loginMessage').textContent='';renderOwnClass();studentHeartbeat();if(onlineTimer)clearInterval(onlineTimer);onlineTimer=setInterval(studentHeartbeat,60000)}
+async function restoreStudentSession(){try{var r=await fetch('/api/student/session');var j=await r.json();if(r.ok&&j.student)activateStudentSession(j.student,'')}catch(e){}}
 function renderOwnClass(){var w=W[lang];el('homeHint').textContent=w.hint;var classes=sharedAccess?[6,7,8,9,10,11,12]:[studentClass];el('studentClasses').innerHTML=classes.map(function(n){return '<button class="classCard" onclick="loadSubjects('+n+')"><b>'+esc(w.class)+' '+n+'</b><span class="muted">CBSE · '+esc(w.subjects)+'</span></button>'}).join('')}
 async function loadSubjects(classNumber){
  var targetClass=sharedAccess?Number(classNumber):studentClass;if(!targetClass||targetClass<6||targetClass>12)return;activeClass=targetClass;
@@ -97,9 +99,10 @@ async function loadSubject(id,title){
 }
 function showStudentClasses(){el('subjectPanel').classList.add('hidden');el('chapterPanel').classList.add('hidden')}
 function showSubjects(){el('chapterPanel').classList.add('hidden')}
-async function studentHeartbeat(){if(!studentToken)return;try{await fetch('/api/student/heartbeat',{method:'POST',headers:{Authorization:'Bearer '+studentToken}})}catch(e){}}
-async function studentLogout(){try{await fetch('/api/student/logout',{method:'POST',headers:{Authorization:'Bearer '+studentToken}})}catch(e){}studentToken='';sharedAccess=false;activeClass=0;if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('studentPassword').value='';el('loginMessage').textContent=''}
+async function studentHeartbeat(){try{var r=await fetch('/api/student/heartbeat',{method:'POST',headers:studentToken?{Authorization:'Bearer '+studentToken}:{}});if(r.ok){var j=await r.json();if(j.token)studentToken=j.token}else if(r.status===401){studentToken='';if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('loginMessage').textContent=lang==='hi'?'सेशन समाप्त हो गया। दोबारा लॉगिन करें।':'Session expired. Please sign in again.'}}catch(e){}}
+async function studentLogout(){try{await fetch('/api/student/logout',{method:'POST',headers:studentToken?{Authorization:'Bearer '+studentToken}:{}})}catch(e){}studentToken='';sharedAccess=false;activeClass=0;if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('studentPassword').value='';el('loginMessage').textContent=''}
 el('studentLoginForm').addEventListener('submit',function(event){event.preventDefault();studentLogin()});
+restoreStudentSession();
 </script>
 <script>
 var A={
@@ -115,7 +118,13 @@ async function createAdmin(){
  try{var j=await api('/admin/setup',{key:el('bootstrapKey').value,password:el('setupPassword').value});el('adminAuthMessage').textContent=aw().setupDone;el('setupForm').classList.add('hidden');el('adminLoginForm').classList.remove('hidden');el('authTitle').textContent=aw().login}catch(e){el('adminAuthMessage').textContent=e.message}
 }
 async function adminSignIn(){
- try{var j=await api('/admin/login',{password:el('adminLoginPassword').value});adminToken=j.token;el('adminAuth').classList.add('hidden');el('adminDashboard').classList.remove('hidden');showAdminTab('overview')}catch(e){el('adminAuthMessage').textContent=e.message}
+ try{var j=await api('/admin/login',{password:el('adminLoginPassword').value});adminToken=j.token;el('adminAuth').classList.add('hidden');el('adminDashboard').classList.remove('hidden');showAdminTab('overview');adminHeartbeat();if(adminTimer)clearInterval(adminTimer);adminTimer=setInterval(adminHeartbeat,12*60*60*1000)}catch(e){el('adminAuthMessage').textContent=e.message}
+}
+async function restoreAdminSession(){
+ try{var r=await fetch('/api/admin/session');if(!r.ok)return;adminToken='';el('adminAuth').classList.add('hidden');el('adminDashboard').classList.remove('hidden');showAdminTab('overview');adminHeartbeat();if(adminTimer)clearInterval(adminTimer);adminTimer=setInterval(adminHeartbeat,12*60*60*1000)}catch(e){}
+}
+async function adminHeartbeat(){
+ try{var r=await fetch('/api/admin/heartbeat',{method:'POST',headers:adminToken?{Authorization:'Bearer '+adminToken}:{}});if(r.ok){var j=await r.json();if(j.token)adminToken=j.token}else if(r.status===401){adminToken='';if(adminTimer)clearInterval(adminTimer);adminTimer=null;el('adminDashboard').classList.add('hidden');el('adminAuth').classList.remove('hidden');el('adminAuthMessage').textContent='Session expired. Please sign in again.'}}catch(e){}
 }
 async function adminApi(path,body,method){
  var r=await fetch('/api'+path,{method:method||(body?'POST':'GET'),headers:Object.assign({'Content-Type':'application/json'},adminToken?{Authorization:'Bearer '+adminToken}:{}),body:body?JSON.stringify(body):undefined});
@@ -171,6 +180,6 @@ function editResource(id){var r=window.resourceRows.find(function(x){return x.id
 async function saveResource(e){e.preventDefault();var s=window.subjectRows.find(function(x){return x.id===el('resourceSubject').value});if(!s)return;var id=el('resourceEditId').value,b={subject_id:s.id,class_number:s.class_number,title:el('resourceTitle').value,resource_type:el('resourceType').value,exam_year:el('resourceYear').value?Number(el('resourceYear').value):null,language:el('resourceLanguage').value,file_url:el('resourceUrl').value,content_en:el('resourceContentEn').value,content_hi:el('resourceContentHi').value,is_verified:el('resourceVerified').checked,is_published:el('resourcePublished').checked};try{if(id)await adminApi('/admin/resources/'+id,b,'PUT');else await adminApi('/admin/resources',b,'POST');loadResourcesAdmin()}catch(x){el('resourceMessage').textContent=x.message}}
 async function deleteResource(id){if(!confirm('Delete this material record?'))return;try{await adminApi('/admin/resources/'+id,null,'DELETE');loadResourcesAdmin()}catch(e){alert(e.message)}}
 async function adminRefresh(){showAdminTab(adminTab)}
-function adminLogout(){adminToken='';el('adminDashboard').classList.add('hidden');el('adminRoot').innerHTML='';el('adminRoot').classList.add('hidden');el('studentLogin').classList.remove('hidden')}
-if(location.pathname==='/owner-portal')adminInit();
+async function adminLogout(){try{await fetch('/api/admin/logout',{method:'POST',headers:adminToken?{Authorization:'Bearer '+adminToken}:{}})}catch(e){}adminToken='';if(adminTimer)clearInterval(adminTimer);adminTimer=null;el('adminDashboard').classList.add('hidden');el('adminAuth').classList.remove('hidden');el('adminLoginPassword').value='';el('adminAuthMessage').textContent=''}
+if(location.pathname==='/owner-portal'){adminInit();restoreAdminSession()}
 </script></body></html>
