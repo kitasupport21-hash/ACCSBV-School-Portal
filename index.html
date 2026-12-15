@@ -38,9 +38,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <main class="wrap">
 <section id="studentLogin" class="panel">
 <h2 id="loginTitle">Student Login</h2><p class="muted" id="loginHelp">Use the School ID and password provided by your school.</p>
+<form id="studentLoginForm" novalidate>
 <label id="idLabel">School ID</label><input id="schoolId" autocomplete="username" placeholder="Enter School ID">
 <label id="passwordLabel">Password</label><input id="studentPassword" type="password" autocomplete="current-password" placeholder="Enter password">
-<button id="loginBtn" style="width:100%" onclick="studentLogin()">Login</button><p id="loginMessage" class="message"></p>
+<button type="submit" id="loginBtn" style="width:100%">Login</button><p id="loginMessage" class="message"></p>
+</form>
 </section>
 <section id="studentHome" class="hidden">
 <div class="toolbar"><button class="secondary" id="logoutBtn" onclick="studentLogout()">Logout</button></div>
@@ -64,13 +66,18 @@ function toggleLang(){
 }
 async function api(path,body,token){
  var r=await fetch('/api'+path,{method:body?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:body?JSON.stringify(body):undefined});
- var j=await r.json();if(!r.ok)throw new Error(j.error||'Request failed');return j
+ var j;try{j=await r.json()}catch(parseError){throw new Error('Server returned an unreadable response (HTTP '+r.status+').')}
+ if(!r.ok){var msg=j.error||'Request failed';if(j.detail)msg+=' — '+j.detail;throw new Error(msg+' (HTTP '+r.status+')')}return j
 }
 async function studentLogin(){
- el('loginMessage').textContent='Please wait…';
- try{var j=await api('/student/login',{school_id:el('schoolId').value.trim(),password:el('studentPassword').value});
- studentToken=j.token;studentClass=j.student.class_number;sharedAccess=!!j.student.shared_access;activeClass=0;el('studentLogin').classList.add('hidden');el('studentHome').classList.remove('hidden');el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+j.student.full_name;renderOwnClass();studentHeartbeat();if(onlineTimer)clearInterval(onlineTimer);onlineTimer=setInterval(studentHeartbeat,60000)
- }catch(e){el('loginMessage').textContent=e.message}
+ var button=el('loginBtn'),schoolId=el('schoolId').value.trim(),password=el('studentPassword').value;
+ if(!schoolId||!password.trim()){el('loginMessage').textContent=lang==='hi'?'School ID और password दोनों भरें।':'Enter the School ID and any password.';return}
+ if(schoolId!=='1001105'){el('loginMessage').textContent=lang==='hi'?'School ID 1001105 डालें।':'Enter School ID 1001105.';return}
+ el('loginMessage').textContent=lang==='hi'?'लॉगिन हो रहा है…':'Signing in…';if(button){button.disabled=true;button.textContent=lang==='hi'?'कृपया रुकें…':'Please wait…'}
+ try{var j=await api('/student/login',{school_id:schoolId,password:password});
+ if(!j.token||!j.student)throw new Error('Login server response was incomplete.');
+ studentToken=j.token;studentClass=j.student.class_number;sharedAccess=!!j.student.shared_access;activeClass=0;el('studentLogin').classList.add('hidden');el('studentHome').classList.remove('hidden');el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+j.student.full_name;el('loginMessage').textContent='';renderOwnClass();studentHeartbeat();if(onlineTimer)clearInterval(onlineTimer);onlineTimer=setInterval(studentHeartbeat,60000)
+ }catch(e){el('loginMessage').textContent=e.message||'Login failed. Please try again.'}finally{if(button){button.disabled=false;button.textContent=W[lang].loginBtn}}
 }
 function renderOwnClass(){var w=W[lang];el('homeHint').textContent=w.hint;var classes=sharedAccess?[6,7,8,9,10,11,12]:[studentClass];el('studentClasses').innerHTML=classes.map(function(n){return '<button class="classCard" onclick="loadSubjects('+n+')"><b>'+esc(w.class)+' '+n+'</b><span class="muted">CBSE · '+esc(w.subjects)+'</span></button>'}).join('')}
 async function loadSubjects(classNumber){
@@ -92,6 +99,7 @@ function showStudentClasses(){el('subjectPanel').classList.add('hidden');el('cha
 function showSubjects(){el('chapterPanel').classList.add('hidden')}
 async function studentHeartbeat(){if(!studentToken)return;try{await fetch('/api/student/heartbeat',{method:'POST',headers:{Authorization:'Bearer '+studentToken}})}catch(e){}}
 async function studentLogout(){try{await fetch('/api/student/logout',{method:'POST',headers:{Authorization:'Bearer '+studentToken}})}catch(e){}studentToken='';sharedAccess=false;activeClass=0;if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('studentPassword').value='';el('loginMessage').textContent=''}
+el('studentLoginForm').addEventListener('submit',function(event){event.preventDefault();studentLogin()});
 </script>
 <script>
 var A={
