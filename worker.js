@@ -64,6 +64,12 @@ async function body(req){try{return await req.json()}catch(e){return {}}}
 async function studentClass(env,id){return env.DB.prepare("SELECT class_number,school_id FROM students WHERE id=? AND is_active=1").bind(id).first()}
 async function adminOnly(req,env){const a=await auth(req,env,"admin");return a?null:json({error:"Admin login required"},401)}
 
+async function getAcademicSession(env,requested){
+ const value=String(requested||"").trim();
+ if(value&&/^\\d{4}-\\d{2}$/.test(value))return value;
+ const row=await env.DB.prepare("SELECT session_name FROM academic_sessions WHERE is_current=1 ORDER BY session_name DESC LIMIT 1").first();
+ return row&&row.session_name?row.session_name:"2026-27";
+}
 async function handle(req,env){
  const u=new URL(req.url),p=u.pathname;
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":u.origin,"Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Allow-Methods":"GET, POST, PUT, DELETE, OPTIONS","Vary":"Origin"}});
@@ -144,12 +150,13 @@ async function handle(req,env){
    return json({assignments:q.results||[]});
   }
   if(p==="/api/teacher/resources"&&req.method==="POST"){
-   const b=await body(req),sid=text(b.subject_id,100),title=text(b.title,250),rtype=text(b.resource_type,40),types=["note","chapter_notes","worksheet","revision","other"];
+   const b=await body(req),sid=text(b.subject_id,100),chapterId=text(b.chapter_id,100)||null,title=text(b.title,250),rtype=text(b.resource_type,40),types=["note","chapter_notes","worksheet","revision","assignment","project","practical","other"];
    const assignment=await env.DB.prepare("SELECT class_number FROM teacher_subject_assignments WHERE teacher_id=? AND subject_id=?").bind(a.sub,sid).first();
    if(!assignment)return json({error:"You are not assigned to this subject."},403);
    if(!title||!types.includes(rtype))return json({error:"Enter a title and valid resource type."},400);
-   const id=uuid(),cls=Number(assignment.class_number);
-   await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,title,resource_type,exam_year,language,file_url,is_verified,is_published,content_en,content_hi,created_by,review_status) VALUES(?,?,?,?,?,NULL,?,NULL,0,0,?,?,?,'pending_review')").bind(id,cls,sid,title,rtype,["hi","en","both"].includes(b.language)?b.language:"both",text(b.content_en,12000),text(b.content_hi,12000),a.sub).run();
+   const id=uuid(),cls=Number(assignment.class_number),session=await getAcademicSession(env,null);
+   if(chapterId){const chapter=await env.DB.prepare("SELECT id FROM chapters WHERE id=? AND subject_id=? AND academic_session=?").bind(chapterId,sid,session).first();if(!chapter)return json({error:"The selected chapter does not belong to your assigned subject."},400);}
+   await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,chapter_id,academic_session,title,resource_type,exam_year,language,file_url,file_id,is_verified,is_published,content_en,content_hi,created_by,review_status) VALUES(?,?,?,?,?,?,?,NULL,?,NULL,NULL,0,0,?,?,?,'pending_review')").bind(id,cls,sid,chapterId,session,title,rtype,["hi","en","both"].includes(b.language)?b.language:"both",text(b.content_en,12000),text(b.content_hi,12000),a.sub).run();
    await env.DB.prepare("INSERT INTO content_reviews(id,content_type,content_id,submitted_by,status) VALUES(?, 'study_resource', ?, ?, 'pending_review')").bind(uuid(),id,a.sub).run();
    await env.DB.prepare("INSERT INTO audit_logs(id,actor_type,actor_id,action,target_type,target_id) VALUES(?,'teacher',?,'submit_resource','study_resource',?)").bind(uuid(),a.sub,id).run();
    return json({ok:true,id,status:"pending_review"});
@@ -196,35 +203,66 @@ async function handle(req,env){
  if(p==="/api/subjects"&&req.method==="GET"){
   const cls=Number(u.searchParams.get("class"));
   if(!Number.isInteger(cls)||cls<6||cls>12)return json({error:"Choose a class between 6 and 12."},400);
-  const q=await env.DB.prepare("SELECT id,class_number,stream,name_en,name_hi,description_en,description_hi FROM subjects WHERE class_number=? AND is_published=1 ORDER BY stream,sort_order,name_en").bind(cls).all();
-  return json({subjects:q.results||[]});
+  const session=await getAcademicSession(env,u.searchParams.get("session"));
+  const q=await env.DB.prepare("SELECT id,class_number,stream,name_en,name_hi,description_en,description_hi,sort_order,academic_session,subject_role,course_variant FROM subjects WHERE class_number=? AND academic_session=? AND is_published=1 AND is_school_confirmed=1 ORDER BY stream,sort_order,name_en").bind(cls,session).all();
+  return json({subjects:q.results||[],academic_session:session});
+ }
+ if(p==="/api/curriculum-components"&&req.method==="GET"){
+  const cls=Number(u.searchParams.get("class"));
+  if(!Number.isInteger(cls)||cls<6||cls>12)return json({error:"Choose a class between 6 and 12."},400);
+  const session=await getAcademicSession(env,u.searchParams.get("session"));
+  const q=await env.DB.prepare("SELECT id,class_number,academic_session,component_key,name_en,name_hi,component_type,description_en,description_hi,is_school_confirmed FROM curriculum_components WHERE class_number=? AND academic_session=? AND is_published=1 ORDER BY sort_order,name_en").bind(cls,session).all();
+  return json({components:q.results||[],academic_session:session});
+ }
+ if(p==="/api/subject-combinations"&&req.method==="GET"){
+  const cls=Number(u.searchParams.get("class")),stream=text(u.searchParams.get("stream"),20);
+  if(![11,12].includes(cls)||!["Science","Commerce","Arts"].includes(stream))return json({error:"Choose a valid class and stream."},400);
+  const session=await getAcademicSession(env,u.searchParams.get("session"));
+  const q=await env.DB.prepare("SELECT id,combination_code,stream_key,name_en,name_hi,description_en,description_hi,sort_order FROM subject_combinations WHERE class_number=? AND academic_session=? AND stream_key=? AND is_published=1 AND is_school_confirmed=1 ORDER BY sort_order,name_en").bind(cls,session,stream).all();
+  const combos=q.results||[];
+  for(const item of combos){
+   const items=await env.DB.prepare("SELECT i.subject_id,i.is_required,i.sort_order,s.name_en,s.name_hi FROM subject_combination_items i JOIN subjects s ON s.id=i.subject_id WHERE i.combination_id=? AND s.is_published=1 AND s.is_school_confirmed=1 ORDER BY i.sort_order").bind(item.id).all();
+   item.subjects=items.results||[];
+  }
+  return json({combinations:combos,academic_session:session});
+ }
+ if(p==="/api/chapter"&&req.method==="GET"){
+  const id=text(u.searchParams.get("id"),100),session=await getAcademicSession(env,u.searchParams.get("session"));
+  if(!id)return json({error:"Choose a chapter."},400);
+  const chapter=await env.DB.prepare("SELECT c.id,c.subject_id,c.chapter_number,c.title_en,c.title_hi,c.content_en,c.content_hi,c.introduction_en,c.introduction_hi,c.learning_outcomes_en,c.learning_outcomes_hi,c.academic_session,s.class_number,s.name_en AS subject_name_en,s.name_hi AS subject_name_hi FROM chapters c JOIN subjects s ON s.id=c.subject_id WHERE c.id=? AND c.academic_session=? AND c.is_published=1 AND s.is_published=1 AND s.is_school_confirmed=1 AND s.academic_session=?").bind(id,session,session).first();
+  if(!chapter)return json({error:"Chapter not available."},404);
+  const resources=await env.DB.prepare("SELECT id,title,resource_type,exam_year,language,file_url,content_en,content_hi,chapter_id FROM study_resources WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND is_verified=1 AND review_status='approved' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
+  const q=await env.DB.prepare("SELECT id,question_en,question_hi,question_type,marks,language,options_en,options_hi FROM question_bank WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND verification_status='verified' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
+  const questions=q.results||[];
+  for(const item of questions){const answers=await env.DB.prepare("SELECT language,answer_text,explanation FROM question_answers WHERE question_id=? AND is_verified=1 ORDER BY language").bind(item.id).all();item.answers=answers.results||[];}
+  return json({chapter,resources:resources.results||[],questions,academic_session:session});
  }
  if(p==="/api/chapters"&&req.method==="GET"){
-  const sid=text(u.searchParams.get("subject_id"),100);
-  const sub=await env.DB.prepare("SELECT id FROM subjects WHERE id=? AND is_published=1").bind(sid).first();
+  const sid=text(u.searchParams.get("subject_id"),100),session=await getAcademicSession(env,u.searchParams.get("session"));
+  const sub=await env.DB.prepare("SELECT id,class_number FROM subjects WHERE id=? AND academic_session=? AND is_published=1 AND is_school_confirmed=1").bind(sid,session).first();
   if(!sub)return json({error:"Subject not available."},404);
-  const q=await env.DB.prepare("SELECT id,chapter_number,title_en,title_hi,content_en,content_hi FROM chapters WHERE subject_id=? AND is_published=1 ORDER BY chapter_number").bind(sid).all();
-  return json({chapters:q.results||[]});
+  const q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session FROM chapters WHERE subject_id=? AND academic_session=? AND is_published=1 ORDER BY sort_order,chapter_number").bind(sid,session).all();
+  return json({chapters:q.results||[],academic_session:session});
  }
  if(p==="/api/resources"&&req.method==="GET"){
-  const sid=text(u.searchParams.get("subject_id"),100);
-  const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=? AND is_published=1").bind(sid).first();
+  const sid=text(u.searchParams.get("subject_id"),100),language=text(u.searchParams.get("language"),8);
+  const session=await getAcademicSession(env,u.searchParams.get("session"));
+  const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=? AND academic_session=? AND is_published=1 AND is_school_confirmed=1").bind(sid,session).first();
   if(!sub)return json({error:"Subject not available."},404);
-  const q=await env.DB.prepare("SELECT id,title,resource_type,exam_year,language,file_url,content_en,content_hi,is_verified FROM study_resources WHERE subject_id=? AND class_number=? AND is_published=1 AND (resource_type NOT IN ('question_paper','answer_key') OR is_verified=1) ORDER BY exam_year DESC,created_at DESC").bind(sid,sub.class_number).all();
-  return json({resources:q.results||[]});
+  const q=await env.DB.prepare("SELECT id,title,resource_type,exam_year,language,file_url,file_id,chapter_id,academic_session,content_en,content_hi FROM study_resources WHERE subject_id=? AND class_number=? AND academic_session=? AND is_published=1 AND is_verified=1 AND review_status='approved' AND (?='' OR language='both' OR language=?) ORDER BY exam_year DESC,created_at DESC").bind(sid,sub.class_number,session,language,language).all();
+  return json({resources:q.results||[],academic_session:session});
  }
-
  if(p==="/api/questions"&&req.method==="GET"){
-  const sid=text(u.searchParams.get("subject_id"),100);
-  const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=? AND is_published=1").bind(sid).first();
+  const sid=text(u.searchParams.get("subject_id"),100),chapterId=text(u.searchParams.get("chapter_id"),100),session=await getAcademicSession(env,u.searchParams.get("session"));
+  const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=? AND academic_session=? AND is_published=1 AND is_school_confirmed=1").bind(sid,session).first();
   if(!sub)return json({error:"Subject not available."},404);
-  const q=await env.DB.prepare("SELECT q.id,q.class_number,q.subject_id,q.chapter_id,q.question_en,q.question_hi,q.question_type,q.marks,q.exam_year,q.exam_type,q.source_name,q.source_url,q.language,q.options_en,q.options_hi,c.chapter_number,c.title_en AS chapter_title_en,c.title_hi AS chapter_title_hi FROM question_bank q LEFT JOIN chapters c ON c.id=q.chapter_id WHERE q.subject_id=? AND q.class_number=? AND q.is_published=1 AND q.verification_status='verified' ORDER BY COALESCE(c.chapter_number,9999),q.created_at DESC").bind(sid,sub.class_number).all();
+  const q=await env.DB.prepare("SELECT q.id,q.class_number,q.subject_id,q.chapter_id,q.question_en,q.question_hi,q.question_type,q.marks,q.exam_year,q.exam_type,q.source_name,q.source_url,q.language,q.options_en,q.options_hi,c.chapter_number,c.title_en AS chapter_title_en,c.title_hi AS chapter_title_hi FROM question_bank q LEFT JOIN chapters c ON c.id=q.chapter_id WHERE q.subject_id=? AND q.class_number=? AND q.academic_session=? AND q.is_published=1 AND q.verification_status='verified' AND (?='' OR q.chapter_id=?) ORDER BY COALESCE(c.chapter_number,9999),q.created_at DESC").bind(sid,sub.class_number,session,chapterId,chapterId).all();
   const questions=q.results||[];
   for(const item of questions){
    const answers=await env.DB.prepare("SELECT language,answer_text,explanation FROM question_answers WHERE question_id=? AND is_verified=1 ORDER BY language").bind(item.id).all();
    item.answers=answers.results||[];
   }
-  return json({questions});
+  return json({questions,academic_session:session});
  }
  if(p.startsWith("/api/admin/")){
   const denied=await adminOnly(req,env);if(denied)return denied;
@@ -302,14 +340,19 @@ async function handle(req,env){
   return json({ok:true});
  }
  if(p==="/api/admin/subjects"&&req.method==="GET"){
-  const q=await env.DB.prepare("SELECT id,class_number,stream,name_en,name_hi,description_en,description_hi,sort_order,is_published FROM subjects ORDER BY class_number,stream,sort_order,name_en").all();
+  const q=await env.DB.prepare("SELECT id,class_number,stream,name_en,name_hi,description_en,description_hi,sort_order,is_published,academic_session,subject_role,is_school_confirmed,course_variant FROM subjects ORDER BY class_number,stream,sort_order,name_en").all();
   return json({subjects:q.results||[]});
  }
  if(p==="/api/admin/subjects"&&req.method==="POST"||p.startsWith("/api/admin/subjects/")&&req.method==="PUT"){
-  const b=await body(req),id=p==="/api/admin/subjects"?uuid():text(p.split("/").pop(),100),cls=Number(b.class_number),stream=text(b.stream,20);
+  const b=await body(req),isNew=p==="/api/admin/subjects",id=isNew?uuid():text(p.split("/").pop(),100),cls=Number(b.class_number),stream=text(b.stream,20),session=text(b.academic_session,20)||"2026-27";
+  const roles=["core","language","elective","optional","internal_assessment","module"],role=roles.includes(b.subject_role)?b.subject_role:"core";
+  const confirmed=b.is_school_confirmed===undefined?(isNew?false:true):bool(b.is_school_confirmed),published=bool(b.is_published);
   if(!Number.isInteger(cls)||cls<6||cls>12||!text(b.name_en,150)||!text(b.name_hi,150))return json({error:"Class 6–12 and subject names in both languages are required."},400);
-  const values=[id,cls,stream,text(b.name_en,150),text(b.name_hi,150),text(b.description_en,1000),text(b.description_hi,1000),Number(b.sort_order)||0,bool(b.is_published)?1:0];
-  await env.DB.prepare("INSERT INTO subjects(id,class_number,stream,name_en,name_hi,description_en,description_hi,sort_order,is_published) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET class_number=excluded.class_number,stream=excluded.stream,name_en=excluded.name_en,name_hi=excluded.name_hi,description_en=excluded.description_en,description_hi=excluded.description_hi,sort_order=excluded.sort_order,is_published=excluded.is_published").bind(...values).run();
+  if(published&&!confirmed)return json({error:"Confirm that the school offers this subject before publishing it to students."},400);
+  if(cls>=11&&!["Science","Commerce","Arts","Common"].includes(stream))return json({error:"Choose Science, Commerce, Arts or Common for Classes 11–12."},400);
+  if(cls<=10&&stream)return json({error:"Classes 6–10 do not have stream categories."},400);
+  const values=[id,cls,stream,text(b.name_en,150),text(b.name_hi,150),text(b.description_en,1000),text(b.description_hi,1000),Number(b.sort_order)||0,published?1:0,session,role,confirmed?1:0,text(b.course_variant,80)];
+  await env.DB.prepare("INSERT INTO subjects(id,class_number,stream,name_en,name_hi,description_en,description_hi,sort_order,is_published,academic_session,subject_role,is_school_confirmed,course_variant) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET class_number=excluded.class_number,stream=excluded.stream,name_en=excluded.name_en,name_hi=excluded.name_hi,description_en=excluded.description_en,description_hi=excluded.description_hi,sort_order=excluded.sort_order,is_published=excluded.is_published,academic_session=excluded.academic_session,subject_role=excluded.subject_role,is_school_confirmed=excluded.is_school_confirmed,course_variant=excluded.course_variant").bind(...values).run();
   return json({ok:true,id});
  }
  if(p.startsWith("/api/admin/subjects/")&&req.method==="DELETE"){
@@ -317,32 +360,59 @@ async function handle(req,env){
   await env.DB.prepare("DELETE FROM subjects WHERE id=?").bind(id).run();
   return json({ok:true});
  }
- if(p==="/api/admin/chapters"&&req.method==="GET"){
-  const sid=text(u.searchParams.get("subject_id"),100),q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published FROM chapters WHERE subject_id=? ORDER BY chapter_number").bind(sid).all();
+if(p==="/api/admin/combinations"&&req.method==="GET"){
+  const q=await env.DB.prepare("SELECT id,class_number,academic_session,stream_key,combination_code,name_en,name_hi,description_en,description_hi,is_school_confirmed,is_published,sort_order FROM subject_combinations ORDER BY class_number,stream_key,sort_order").all();
+  const rows=q.results||[];
+  for(const item of rows){const a=await env.DB.prepare("SELECT i.subject_id,i.is_required,i.sort_order,s.name_en,s.name_hi FROM subject_combination_items i JOIN subjects s ON s.id=i.subject_id WHERE i.combination_id=? ORDER BY i.sort_order").bind(item.id).all();item.subjects=a.results||[];}
+  return json({combinations:rows});
+ }
+ if(p.startsWith("/api/admin/combinations/")&&req.method==="PUT"){
+  const id=text(p.split("/").pop(),100),b=await body(req),confirmed=bool(b.is_school_confirmed),published=bool(b.is_published);
+  if(published&&!confirmed)return json({error:"Confirm that the school offers this subject combination before publishing it."},400);
+  const combo=await env.DB.prepare("SELECT id FROM subject_combinations WHERE id=?").bind(id).first();if(!combo)return json({error:"Combination not found."},404);
+  await env.DB.prepare("UPDATE subject_combinations SET is_school_confirmed=?,is_published=?,description_en=?,description_hi=? WHERE id=?").bind(confirmed?1:0,published?1:0,text(b.description_en,1000),text(b.description_hi,1000),id).run();
+  return json({ok:true,id,is_published:published});
+ }
+  if(p==="/api/admin/chapters"&&req.method==="GET"){
+  const sid=text(u.searchParams.get("subject_id"),100),q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,is_published FROM chapters WHERE subject_id=? ORDER BY academic_session,sort_order,chapter_number").bind(sid).all();
   return json({chapters:q.results||[]});
  }
  if(p==="/api/admin/chapters"&&req.method==="POST"||p.startsWith("/api/admin/chapters/")&&req.method==="PUT"){
-  const b=await body(req),id=p==="/api/admin/chapters"?uuid():text(p.split("/").pop(),100),sid=text(b.subject_id,100),num=Number(b.chapter_number);
+  const b=await body(req),isNew=p==="/api/admin/chapters",id=isNew?uuid():text(p.split("/").pop(),100),sid=text(b.subject_id,100),num=Number(b.chapter_number),session=text(b.academic_session,20)||"2026-27";
   if(!sid||!Number.isInteger(num)||num<1||!text(b.title_en,200)||!text(b.title_hi,200))return json({error:"Subject, chapter number and bilingual titles are required."},400);
-  const sub=await env.DB.prepare("SELECT id FROM subjects WHERE id=?").bind(sid).first();if(!sub)return json({error:"Subject not found."},404);
-  await env.DB.prepare("INSERT INTO chapters(id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET subject_id=excluded.subject_id,chapter_number=excluded.chapter_number,title_en=excluded.title_en,title_hi=excluded.title_hi,content_en=excluded.content_en,content_hi=excluded.content_hi,is_published=excluded.is_published").bind(id,sid,num,text(b.title_en,200),text(b.title_hi,200),text(b.content_en,12000),text(b.content_hi,12000),bool(b.is_published)?1:0).run();
+  const sub=await env.DB.prepare("SELECT id,class_number,academic_session FROM subjects WHERE id=?").bind(sid).first();if(!sub)return json({error:"Subject not found."},404);
+  if(sub.academic_session!==session)return json({error:"Chapter and subject academic sessions must match."},400);
+  const values=[id,sid,num,text(b.title_en,200),text(b.title_hi,200),text(b.content_en,12000),text(b.content_hi,12000),bool(b.is_published)?1:0,text(b.introduction_en,4000),text(b.introduction_hi,4000),text(b.learning_outcomes_en,4000),text(b.learning_outcomes_hi,4000),Number(b.sort_order)||num,session,"admin"];
+  try{
+   await env.DB.prepare("INSERT INTO chapters(id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET subject_id=excluded.subject_id,chapter_number=excluded.chapter_number,title_en=excluded.title_en,title_hi=excluded.title_hi,content_en=excluded.content_en,content_hi=excluded.content_hi,is_published=excluded.is_published,introduction_en=excluded.introduction_en,introduction_hi=excluded.introduction_hi,learning_outcomes_en=excluded.learning_outcomes_en,learning_outcomes_hi=excluded.learning_outcomes_hi,sort_order=excluded.sort_order,academic_session=excluded.academic_session").bind(...values).run();
+  }catch(err){return json({error:"Could not save chapter. Check that the chapter number is unique within this subject and session."},409);}
   return json({ok:true,id});
  }
  if(p.startsWith("/api/admin/chapters/")&&req.method==="DELETE"){
   await env.DB.prepare("DELETE FROM chapters WHERE id=?").bind(text(p.split("/").pop(),100)).run();return json({ok:true});
  }
  if(p==="/api/admin/resources"&&req.method==="GET"){
-  const q=await env.DB.prepare("SELECT id,subject_id,class_number,title,resource_type,exam_year,language,file_url,content_en,content_hi,is_verified,is_published FROM study_resources ORDER BY class_number,title LIMIT 500").all();
+  const q=await env.DB.prepare("SELECT id,subject_id,chapter_id,class_number,academic_session,title,resource_type,exam_year,language,file_url,file_id,content_en,content_hi,is_verified,is_published,review_status,created_by FROM study_resources ORDER BY class_number,title LIMIT 1000").all();
   return json({resources:q.results||[]});
  }
  if(p==="/api/admin/resources"&&req.method==="POST"||p.startsWith("/api/admin/resources/")&&req.method==="PUT"){
-  const b=await body(req),id=p==="/api/admin/resources"?uuid():text(p.split("/").pop(),100),sid=text(b.subject_id,100),cls=Number(b.class_number),types=["note","chapter_notes","question_paper","sample_paper","answer_key","worksheet","revision","pdf","video","other"],rtype=text(b.resource_type,40);
+  const b=await body(req),isNew=p==="/api/admin/resources",id=isNew?uuid():text(p.split("/").pop(),100),sid=text(b.subject_id,100),chapterId=text(b.chapter_id,100)||null,cls=Number(b.class_number),session=text(b.academic_session,20)||"2026-27";
+  const types=["note","chapter_notes","question_paper","sample_paper","answer_key","worksheet","revision","pdf","video","assignment","project","practical","other"],rtype=text(b.resource_type,40);
   if(!sid||!Number.isInteger(cls)||cls<6||cls>12||!text(b.title,250)||!types.includes(rtype))return json({error:"Subject, class, title and a valid resource type are required."},400);
-  const sub=await env.DB.prepare("SELECT class_number FROM subjects WHERE id=?").bind(sid).first();if(!sub||sub.class_number!==cls)return json({error:"Subject and class do not match."},400);
+  const sub=await env.DB.prepare("SELECT class_number,academic_session FROM subjects WHERE id=?").bind(sid).first();
+  if(!sub||sub.class_number!==cls||sub.academic_session!==session)return json({error:"Subject, class and academic session do not match."},400);
+  if(chapterId){const chapter=await env.DB.prepare("SELECT id FROM chapters WHERE id=? AND subject_id=? AND academic_session=?").bind(chapterId,sid,session).first();if(!chapter)return json({error:"The selected chapter does not belong to this subject and session."},400);}
   const year=b.exam_year==null||b.exam_year===""?null:Number(b.exam_year);if(year!==null&&(!Number.isInteger(year)||year<2000||year>2100))return json({error:"Enter a valid exam year."},400);
-  let url=text(b.file_url,1500);if(url&&!/^https:\/\/[^ ]+/i.test(url))return json({error:"Source URL must start with https://"},400);if(["pdf","video"].includes(rtype)&&!url)return json({error:"PDF and video resources need a real HTTPS link."},400);
-  await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,title,resource_type,exam_year,language,file_url,is_verified,is_published,content_en,content_hi) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET class_number=excluded.class_number,subject_id=excluded.subject_id,title=excluded.title,resource_type=excluded.resource_type,exam_year=excluded.exam_year,language=excluded.language,file_url=excluded.file_url,is_verified=excluded.is_verified,is_published=excluded.is_published,content_en=excluded.content_en,content_hi=excluded.content_hi").bind(id,cls,sid,text(b.title,250),rtype,year,["hi","en","both"].includes(b.language)?b.language:"both",url,bool(b.is_verified)?1:0,bool(b.is_published)?1:0,text(b.content_en,12000),text(b.content_hi,12000)).run();
-  return json({ok:true,id});
+  let url=text(b.file_url,1500);if(url&&!/^https:\/\/[^ ]+/i.test(url))return json({error:"Source URL must start with https://"},400);
+  if(["pdf","video"].includes(rtype)&&!url)return json({error:"PDF and video resources need a real HTTPS link."},400);
+  if(url&&rtype==="video"&&!/(youtube\\.com|youtu\\.be|vimeo\\.com|loom\\.com|drive\\.google\\.com)/i.test(url))return json({error:"Use a genuine video link from a supported video host."},400);
+  const verified=bool(b.is_verified),published=bool(b.is_published);
+  if(published&&!verified)return json({error:"Verify the resource before publishing it to students."},400);
+  const fileId=text(b.file_id,100)||null;
+  if(fileId){const file=await env.DB.prepare("SELECT id FROM uploaded_files WHERE id=?").bind(fileId).first();if(!file)return json({error:"Uploaded file record not found."},404);}
+  const status=published&&verified?"approved":"draft";
+  await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,chapter_id,academic_session,title,resource_type,exam_year,language,file_url,file_id,is_verified,is_published,content_en,content_hi,review_status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET class_number=excluded.class_number,subject_id=excluded.subject_id,chapter_id=excluded.chapter_id,academic_session=excluded.academic_session,title=excluded.title,resource_type=excluded.resource_type,exam_year=excluded.exam_year,language=excluded.language,file_url=excluded.file_url,file_id=excluded.file_id,is_verified=excluded.is_verified,is_published=excluded.is_published,content_en=excluded.content_en,content_hi=excluded.content_hi,review_status=excluded.review_status").bind(id,cls,sid,chapterId,session,text(b.title,250),rtype,year,["hi","en","both"].includes(b.language)?b.language:"both",url,fileId,verified?1:0,published?1:0,text(b.content_en,12000),text(b.content_hi,12000),status,"admin").run();
+  return json({ok:true,id,is_published:published,review_status:status});
  }
  if(p.startsWith("/api/admin/resources/")&&req.method==="DELETE"){
   await env.DB.prepare("DELETE FROM study_resources WHERE id=?").bind(text(p.split("/").pop(),100)).run();return json({ok:true});
