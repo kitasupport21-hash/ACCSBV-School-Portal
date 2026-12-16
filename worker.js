@@ -462,7 +462,7 @@ if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
   return json({ok:true,id,is_published:published});
  }
    if(p==="/api/admin/chapters"&&req.method==="GET"){
-  const sid=text(u.searchParams.get("subject_id"),100),q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,is_published FROM chapters WHERE subject_id=? ORDER BY academic_session,sort_order,chapter_number").bind(sid).all();
+  const sid=text(u.searchParams.get("subject_id"),100),q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,is_published,review_status,created_by FROM chapters WHERE subject_id=? ORDER BY academic_session,sort_order,chapter_number").bind(sid).all();
   return json({chapters:q.results||[]});
  }
  if(p==="/api/admin/chapters"&&req.method==="POST"||p.startsWith("/api/admin/chapters/")&&req.method==="PUT"){
