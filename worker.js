@@ -248,7 +248,7 @@ async function handle(req,env){
  if(p==="/api/chapter"&&req.method==="GET"){
   const id=text(u.searchParams.get("id"),100),session=await getAcademicSession(env,u.searchParams.get("session"));
   if(!id)return json({error:"Choose a chapter."},400);
-  const chapter=await env.DB.prepare("SELECT c.id,c.subject_id,c.chapter_number,c.title_en,c.title_hi,c.content_en,c.content_hi,c.introduction_en,c.introduction_hi,c.learning_outcomes_en,c.learning_outcomes_hi,c.academic_session,s.class_number,s.name_en AS subject_name_en,s.name_hi AS subject_name_hi FROM chapters c JOIN subjects s ON s.id=c.subject_id WHERE c.id=? AND c.academic_session=? AND c.is_published=1 AND s.is_published=1 AND s.is_school_confirmed=1 AND s.academic_session=?").bind(id,session,session).first();
+  const chapter=await env.DB.prepare("SELECT c.id,c.subject_id,c.chapter_number,c.title_en,c.title_hi,c.content_en,c.content_hi,c.introduction_en,c.introduction_hi,c.learning_outcomes_en,c.learning_outcomes_hi,c.academic_session,s.class_number,s.name_en AS subject_name_en,s.name_hi AS subject_name_hi FROM chapters c JOIN subjects s ON s.id=c.subject_id WHERE c.id=? AND c.academic_session=? AND c.is_published=1 AND c.review_status='approved' AND s.is_published=1 AND s.is_school_confirmed=1 AND s.academic_session=?").bind(id,session,session).first();
   if(!chapter)return json({error:"Chapter not available."},404);
   const resources=await env.DB.prepare("SELECT id,title,title_hi,resource_type,exam_year,language,file_url,content_en,content_hi,chapter_id FROM study_resources WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND is_verified=1 AND review_status='approved' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
   const q=await env.DB.prepare("SELECT id,question_en,question_hi,question_type,marks,language,options_en,options_hi FROM question_bank WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND verification_status='verified' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
@@ -260,7 +260,7 @@ async function handle(req,env){
   const sid=text(u.searchParams.get("subject_id"),100),session=await getAcademicSession(env,u.searchParams.get("session"));
   const sub=await env.DB.prepare("SELECT id,class_number FROM subjects WHERE id=? AND academic_session=? AND is_published=1 AND is_school_confirmed=1").bind(sid,session).first();
   if(!sub)return json({error:"Subject not available."},404);
-  const q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session FROM chapters WHERE subject_id=? AND academic_session=? AND is_published=1 ORDER BY sort_order,chapter_number").bind(sid,session).all();
+  const q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session FROM chapters WHERE subject_id=? AND academic_session=? AND is_published=1 AND review_status='approved' ORDER BY sort_order,chapter_number").bind(sid,session).all();
   return json({chapters:q.results||[],academic_session:session});
  }
  if(p==="/api/resources"&&req.method==="GET"){
