@@ -416,9 +416,18 @@ if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
   const cls=Number(b.class_number),session=text(b.academic_session,20)||"2026-27",key=text(b.component_key,80),type=text(b.component_type,30);
   const types=["mandatory","internal_assessment","module","optional"];
   if(!Number.isInteger(cls)||cls<6||cls>12||!key||!text(b.name_en,200)||!text(b.name_hi,200)||!types.includes(type))return json({error:"Class, component key, bilingual names and a valid type are required."},400);
-  await env.DB.prepare("INSERT INTO curriculum_components(id,class_number,academic_session,component_key,name_en,name_hi,component_type,description_en,description_hi,is_school_confirmed,is_published,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(class_number,academic_session,component_key) DO UPDATE SET name_en=excluded.name_en,name_hi=excluded.name_hi,component_type=excluded.component_type,description_en=excluded.description_en,description_hi=excluded.description_hi,is_school_confirmed=excluded.is_school_confirmed,is_published=excluded.is_published,sort_order=excluded.sort_order").bind(id,cls,session,key,text(b.name_en,200),text(b.name_hi,200),type,text(b.description_en,4000),text(b.description_hi,4000),bool(b.is_school_confirmed)?1:0,bool(b.is_published)?1:0,Number(b.sort_order)||0).run();
-  const row=await env.DB.prepare("SELECT id FROM curriculum_components WHERE class_number=? AND academic_session=? AND component_key=?").bind(cls,session,key).first();
-  return json({ok:true,id:row.id});
+  if(isNew){
+   const duplicate=await env.DB.prepare("SELECT id FROM curriculum_components WHERE class_number=? AND academic_session=? AND component_key=?").bind(cls,session,key).first();
+   if(duplicate)return json({error:"This curriculum component key already exists in this class and session."},409);
+   await env.DB.prepare("INSERT INTO curriculum_components(id,class_number,academic_session,component_key,name_en,name_hi,component_type,description_en,description_hi,is_school_confirmed,is_published,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,cls,session,key,text(b.name_en,200),text(b.name_hi,200),type,text(b.description_en,4000),text(b.description_hi,4000),bool(b.is_school_confirmed)?1:0,bool(b.is_published)?1:0,Number(b.sort_order)||0).run();
+  }else{
+   const existing=await env.DB.prepare("SELECT id FROM curriculum_components WHERE id=?").bind(id).first();
+   if(!existing)return json({error:"Curriculum component not found."},404);
+   const duplicate=await env.DB.prepare("SELECT id FROM curriculum_components WHERE class_number=? AND academic_session=? AND component_key=? AND id<>?").bind(cls,session,key,id).first();
+   if(duplicate)return json({error:"This curriculum component key already exists in this class and session."},409);
+   await env.DB.prepare("UPDATE curriculum_components SET class_number=?,academic_session=?,component_key=?,name_en=?,name_hi=?,component_type=?,description_en=?,description_hi=?,is_school_confirmed=?,is_published=?,sort_order=? WHERE id=?").bind(cls,session,key,text(b.name_en,200),text(b.name_hi,200),type,text(b.description_en,4000),text(b.description_hi,4000),bool(b.is_school_confirmed)?1:0,bool(b.is_published)?1:0,Number(b.sort_order)||0,id).run();
+  }
+  return json({ok:true,id});
  }
  if(p.startsWith("/api/admin/curriculum-components/")&&req.method==="DELETE"){
   await env.DB.prepare("DELETE FROM curriculum_components WHERE id=?").bind(text(p.split("/").pop(),100)).run();
