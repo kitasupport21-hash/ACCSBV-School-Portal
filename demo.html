@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102d4b">
+<title>ACCSBV Jhilmil Colony | Learning Portal</title>
+<style>
+:root{--navy:#102d4b;--blue:#245f91;--blue2:#eaf3fb;--ink:#1b2b3d;--muted:#66778a;--line:#dce5ed;--bg:#f3f6fa;--card:#fff;--green:#24734e;--shadow:0 7px 24px rgba(16,45,75,.07)}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--bg)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.topbar{background:var(--navy);color:#fff}
+.topinner{max-width:1060px;margin:auto;min-height:68px;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brandmark{width:40px;height:40px;border-radius:12px;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:900;font-size:15px;letter-spacing:-.5px;flex:none}
+.brandname{font-weight:800;font-size:15px;line-height:1.15;letter-spacing:.2px}
+.brandname small{display:block;color:#c7d8e8;font-weight:500;font-size:11px;margin-top:4px}
+.topactions{display:flex;align-items:center;gap:8px}
+.langbtn,.homebtn{border:1px solid #59718a;background:#193b5d;color:#fff;padding:9px 13px;border-radius:10px;font-weight:700;min-height:40px}
+.homebtn{background:#fff;color:var(--navy);border-color:#fff}
+.page{max-width:1020px;margin:auto;padding:22px 18px 30px}
+.hero{background:linear-gradient(120deg,#173c60,#2a6d9e);color:#fff;border-radius:19px;padding:23px 25px;margin-bottom:19px;box-shadow:var(--shadow)}
+.kicker{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#c9dced}
+.hero h1{font-size:clamp(23px,4vw,32px);line-height:1.17;margin:8px 0 7px;letter-spacing:-.6px}
+.hero p{margin:0;color:#dce9f4;font-size:14px;max-width:650px}
+.herofoot{margin-top:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;gap:6px;background:#ffffff19;color:#fff;border:1px solid #ffffff32;border-radius:30px;padding:5px 10px;font-size:11px;font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.sectionhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 13px}
+.sectionhead h2{font-size:18px;margin:0;letter-spacing:-.2px}
+.sectionhead p{font-size:12px;color:var(--muted);margin:3px 0 0}
+.sectionhint{font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap}
+.classgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.classcard{min-height:88px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 14px;text-align:left;display:flex;align-items:center;gap:12px;transition:border-color .15s,transform .15s,box-shadow .15s}
+.classcard:hover,.choice:hover,.feature:hover,.resource:hover{border-color:#8eb0cb;box-shadow:0 7px 18px rgba(22,59,91,.08);transform:translateY(-1px)}
+.classnumber{width:43px;height:43px;border-radius:12px;background:var(--blue2);color:#1d5685;display:grid;place-items:center;font-size:18px;font-weight:850;flex:none}
+.classmeta{min-width:0}
+.classmeta b{display:block;font-size:15px}
+.classmeta small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.quickgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.quick{min-height:68px;border:1px solid var(--line);border-radius:13px;background:#fbfdff;padding:11px 12px;display:flex;align-items:center;gap:10px}
+.quickicon{width:34px;height:34px;border-radius:10px;background:#edf3f8;display:grid;place-items:center;font-size:17px;flex:none}
+.quick b{display:block;font-size:12px;line-height:1.25}
+.quick small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.crumbs{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;margin:2px 0 12px;flex-wrap:wrap}
+.crumbs a{color:var(--blue);font-weight:700}
+.crumbsep{color:#9aabba}
+.pageheading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px}
+.pageheading h1{font-size:25px;letter-spacing:-.5px;margin:0;line-height:1.2}
+.pageheading p{color:var(--muted);font-size:12px;margin:5px 0 0}
+.backlink{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;white-space:nowrap}
+.choicegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.choice{min-height:112px;border:1px solid var(--line);background:#fff;border-radius:15px;padding:16px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.choiceicon{font-size:21px}
+.choice b{font-size:16px;display:block}
+.choice small{font-size:11px;color:var(--muted)}
+.subjectgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.subject{border:1px solid var(--line);border-radius:13px;background:#fff;padding:13px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:64px}
+.subject b{font-size:14px}
+.subject small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.arrow{color:#7790a7;font-size:21px;flex:none}
+.featuregrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.feature{border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;min-height:118px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.featureicon{width:35px;height:35px;border-radius:10px;background:#edf4fa;display:grid;place-items:center;font-size:17px}
+.feature b{font-size:14px;display:block}
+.feature small{font-size:11px;color:var(--muted)}
+.resourcegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.resource{border:1px solid var(--line);border-radius:13px;background:#fff;padding:14px;display:block}
+.resourcetop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.pill{display:inline-block;border-radius:30px;background:#edf4fa;color:#27577f;padding:4px 8px;font-size:10px;font-weight:800}
+.resource b{font-size:13px;display:block}
+.resource p{font-size:11px;color:var(--muted);margin:5px 0 0;line-height:1.45}
+.empty{border:1px dashed #c8d6e2;border-radius:14px;padding:20px 16px;text-align:center;background:#fbfdff}
+.emptyicon{font-size:25px}
+.empty b{display:block;margin-top:6px;font-size:14px}
+.empty p{color:var(--muted);font-size:12px;margin:4px auto 0;max-width:440px}
+.primarylink{display:inline-block;margin-top:12px;background:var(--navy);color:#fff;padding:9px 13px;border-radius:10px;font-size:12px;font-weight:800}
+.statusrow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.status{padding:6px 9px;border-radius:8px;background:#f2f6f9;color:#536a7f;font-size:10px;font-weight:800}
+.foot{max-width:1020px;margin:auto;padding:0 18px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}
+.foot a{font-weight:800;color:var(--blue)}
+.loading{color:var(--muted);font-size:13px;padding:16px 2px}
+.error{color:#9b3333;background:#fff5f5;border:1px solid #f0d1d1;border-radius:12px;padding:12px;font-size:12px}
+@media(max-width:700px){
+ .topinner{padding:9px 13px;min-height:62px}
+ .brandmark{width:36px;height:36px}
+ .brandname{font-size:13px}
+ .page{padding:15px 12px 22px}
+ .hero{padding:18px 17px;border-radius:16px;margin-bottom:13px}
+ .panel{padding:14px;border-radius:15px;margin-bottom:12px}
+ .classgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .classcard{min-height:68px;padding:10px}
+ .classnumber{width:38px;height:38px;font-size:16px}
+ .quickgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .quick{min-height:59px;padding:9px}
+ .choicegrid{grid-template-columns:1fr;gap:8px}
+ .choice{min-height:82px;padding:13px;flex-direction:row;align-items:center}
+ .choiceicon{font-size:19px}
+ .choice small{text-align:right}
+ .subjectgrid{grid-template-columns:1fr}
+ .subject{min-height:58px;padding:11px 13px}
+ .featuregrid{grid-template-columns:1fr;gap:8px}
+ .feature{min-height:76px;flex-direction:row;align-items:center;padding:11px 13px}
+ .featureicon{flex:none}
+ .featurecopy{flex:1}
+ .resourcegrid{grid-template-columns:1fr}
+ .pageheading h1{font-size:22px}
+ .backlink{padding:8px 10px}
+ .sectionhead h2{font-size:16px}
+ .foot{padding:0 13px 15px}
+}
+@media(max-width:360px){
+ .brandname small{font-size:10px}
+ .langbtn,.homebtn{padding:8px 9px;font-size:12px}
+ .classmeta b{font-size:13px}
+ .classmeta small{font-size:10px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="topinner">
+  <a class="brand" href="/" aria-label="ACCSBV Home">
+   <span class="brandmark">A</span>
+   <span class="brandname">ACCSBV <small>JHILMIL COLONY · SCHOOL PORTAL</small></span>
+  </a>
+  <div class="topactions">
+   <a class="homebtn" href="/" id="homeButton">Home</a>
+   <button class="langbtn" id="languageButton" type="button">हिन्दी</button>
+  </div>
+ </div>
+</header>
+<main class="page" id="app">
+ <div class="loading">Opening school portal…</div>
+</main>
+<footer class="foot">
+ <span>ACCSBV Jhilmil Colony · Learning Portal</span>
+ <a href="/teacher-portal">Teacher Portal</a>
+</footer>
+<script>
+(function(){
+"use strict";
+const app=document.getElementById("app");
+const p=new URLSearchParams(location.search);
+let lang=p.get("lang")==="hi"?"hi":"en";
+const page=p.get("page")||"home";
+const cls=Number(p.get("class")||0);
+const stream=p.get("stream")||"";
+const subjectId=p.get("subject")||"";
+const section=p.get("section")||"";
+const words={
+ en:{home:"Home",welcome:"One school. One learning space.",subwelcome:"Choose your class to explore subjects, chapters, study material and practice resources.",classes:"Choose your class",classhint:"Classes 6–12",quick:"Quick access",books:"NCERT Books",booksSub:"Official textbooks",syllabus:"CBSE Syllabus",syllabusSub:"Session 2026–27",papers:"Board Papers",papersSub:"Previous-year papers",practice:"Practice Zone",practiceSub:"CBSE practice resources",class:"Class",subjects:"Subjects",streams:"Choose your stream",arts:"Arts",commerce:"Commerce",science:"Science",back:"Back",open:"Open",chapters:"Chapters",materials:"Study Material",questions:"Question Bank",chapterSub:"Chapter-wise lessons",materialSub:"Books, notes and files",questionSub:"Practice questions with answers",noSubjects:"No subjects are available for this class yet.",noChapters:"Chapters have not been added here yet.",noMaterials:"Study material will appear here after it is added.",noQuestions:"Questions and answers will appear here after they are added and checked.",demo:"Demo layout",demoNote:"This is the approved layout preview. School lessons and question content will be added after the design is finalized.",official:"Official resources",source:"Official source",noSubject:"This subject could not be found.",classPage:"Class overview",subjectPage:"Subject overview",coming:"Content will be added here",homePage:"Return to home",marks:"marks",search:"Search subjects",searchPlaceholder:"Type a subject name…",notFound:"No matching subjects.",openLink:"Open resource",resourceType:"Resource",chapterNo:"Chapter",type:"Type"},
+ hi:{home:"होम",welcome:"एक स्कूल। पढ़ाई की एक जगह।",subwelcome:"अपनी कक्षा चुनें और विषय, अध्याय, पढ़ाई की सामग्री और अभ्यास संसाधन खोलें।",classes:"अपनी कक्षा चुनें",classhint:"कक्षा 6–12",quick:"जल्दी खोलें",books:"NCERT किताबें",booksSub:"आधिकारिक पाठ्यपुस्तकें",syllabus:"CBSE पाठ्यक्रम",syllabusSub:"सत्र 2026–27",papers:"बोर्ड पेपर",papersSub:"पिछले वर्षों के पेपर",practice:"अभ्यास",practiceSub:"CBSE अभ्यास सामग्री",class:"कक्षा",subjects:"विषय",streams:"अपनी स्ट्रीम चुनें",arts:"आर्ट्स",commerce:"कॉमर्स",science:"साइंस",back:"वापस",open:"खोलें",chapters:"अध्याय",materials:"पढ़ाई की सामग्री",questions:"प्रश्न बैंक",chapterSub:"अध्याय के अनुसार पाठ",materialSub:"किताबें, नोट्स और फाइलें",questionSub:"उत्तर सहित अभ्यास प्रश्न",noSubjects:"इस कक्षा के विषय अभी उपलब्ध नहीं हैं।",noChapters:"यहाँ अध्याय अभी नहीं जोड़े गए हैं।",noMaterials:"सामग्री जोड़ने के बाद यहाँ दिखाई देगी।",noQuestions:"जाँच के बाद प्रश्न और उत्तर यहाँ दिखाई देंगे।",demo:"डेमो डिज़ाइन",demoNote:"यह वेबसाइट के layout का demo है। डिज़ाइन तय होने के बाद स्कूल के पाठ और प्रश्न जोड़े जाएँगे।",official:"आधिकारिक संसाधन",source:"आधिकारिक स्रोत",noSubject:"यह विषय नहीं मिला।",classPage:"कक्षा का पेज",subjectPage:"विषय का पेज",coming:"सामग्री यहाँ जोड़ी जाएगी",homePage:"होम पर वापस जाएँ",marks:"अंक",search:"विषय खोजें",searchPlaceholder:"विषय का नाम लिखें…",notFound:"कोई विषय नहीं मिला।",openLink:"संसाधन खोलें",resourceType:"संसाधन",chapterNo:"अध्याय",type:"प्रकार"}
+};
+const w=words[lang];
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function link(values){
+ const q=new URLSearchParams();
+ Object.keys(values).forEach(function(k){if(values[k]!==undefined&&values[k]!==null&&values[k]!=="")q.set(k,String(values[k]))});
+ q.set("lang",lang);
+ return "/?"+q.toString();
+}
+function crumb(items){
+ return '<nav class="crumbs" aria-label="Breadcrumb">'+items.map(function(x,i){return (i?'<span class="crumbsep">›</span>':'')+(x.href?'<a href="'+esc(x.href)+'">'+esc(x.label)+'</a>':'<span>'+esc(x.label)+'</span>')}).join('')+'</nav>';
+}
+function pageTitle(title,sub,backHref){
+ return '<div class="pageheading"><div><h1>'+esc(title)+'</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div><a class="backlink" href="'+esc(backHref||'/')+'">← '+w.back+'</a></div>';
+}
+async function getJson(url){
+ const r=await fetch(url,{headers:{Accept:"application/json"}});
+ let data={};try{data=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(data.error||"Could not load this page.");
+ return data;
+}
+function empty(icon,title,description,href,label){
+ return '<div class="empty"><div class="emptyicon">'+icon+'</div><b>'+esc(title)+'</b><p>'+esc(description)+'</p>'+(href?'<a class="primarylink" href="'+esc(href)+'">'+esc(label||w.open)+'</a>':'')+'</div>';
+}
+function quickCard(icon,title,sub,type){
+ return '<a class="quick" href="'+link({page:"quick",type:type})+'"><span class="quickicon">'+icon+'</span><span><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></span></a>';
+}
+function classCard(n){
+ const sub=n<=10?"CBSE · "+w.subjects:"Arts · Commerce · Science";
+ return '<a class="classcard" href="'+link({page:"class",class:n})+'"><span class="classnumber">'+n+'</span><span class="classmeta"><b>'+w.class+' '+n+'</b><small>'+esc(sub)+'</small></span><span class="arrow">›</span></a>';
+}
+function home(){
+ app.innerHTML=
+ '<section class="hero"><div class="kicker">ACCSBV · JHILMIL COLONY</div><h1>'+w.welcome+'</h1><p>'+w.subwelcome+'</p><div class="herofoot"><span class="tag">● '+w.demo+'</span><span class="tag">CBSE · 2026–27</span></div></section>'+
+ '<section class="panel"><div class="sectionhead"><div><h2>'+w.classes+'</h2><p>'+w.classhint+'</p></div><span class="sectionhint">6 — 12</span></div><div class="classgrid">'+[6,7,8,9,10,11,12].map(classCard).join("")+'</div></section>'+
+ '<section class="panel"><div class="sectionhead"><div><h2>'+w.quick+'</h2><p>'+w.official+'</p></div></div><div class="quickgrid">'+
+ quickCard("📚",w.books,w.booksSub,"books")+quickCard("📘",w.syllabus,w.syllabusSub,"syllabus")+quickCard("📝",w.papers,w.papersSub,"papers")+quickCard("✏️",w.practice,w.practiceSub,"practice")+
+ '</div></section><p class="muted" style="font-size:11px;text-align:center;margin:0 0 4px">'+w.demoNote+'</p>';
+}
+async function classPage(){
+ if(cls<6||cls>12){home();return}
+ const back="/";
+ app.innerHTML=crumb([{label:w.home,href:"/"},{label:w.class+" "+cls}])+pageTitle(w.class+" "+cls,w.classPage,back)+'<section class="panel"><div class="sectionhead"><div><h2>'+(cls>=11?w.streams:w.subjects)+'</h2><p>'+(cls>=11?(lang==="hi"?"आगे बढ़ने के लिए स्ट्रीम चुनें":"Select a stream to continue"):(lang==="hi"?"अपना विषय चुनें":"Choose a subject"))+'</p></div></div><div id="classContent" class="loading">Loading…</div></section>';
+ if(cls>=11&&!stream){
+  app.querySelector("#classContent").className="choicegrid";
+  app.querySelector("#classContent").innerHTML=[
+   ["arts",w.arts,"🎨"],["commerce",w.commerce,"📊"],["science",w.science,"🔬"]
+  ].map(function(a){return '<a class="choice" href="'+link({page:"class",class:cls,stream:a[0]})+'"><span class="choiceicon">'+a[2]+'</span><span><b>'+a[1]+'</b><small>'+(lang==="hi"?"विषय देखने के लिए खोलें":"Open subjects")+'</small></span><span class="arrow">›</span></a>'}).join("");
+  return;
+ }
+ try{
+  const data=await getJson("/api/subjects?class="+cls);
+  let subjects=data.subjects||[];
+  if(cls>=11)subjects=subjects.filter(function(s){return String(s.stream||"").toLowerCase()===stream.toLowerCase()});
+  const root=app.querySelector("#classContent");
+  root.className="subjectgrid";
+  if(!subjects.length){root.innerHTML=empty("📘",w.noSubjects,w.demoNote);return}
+  root.innerHTML=subjects.map(function(s){
+   const name=lang==="hi"?(s.name_hi||s.name_en):s.name_en;
+   return '<a class="subject" href="'+link({page:"subject",class:cls,stream:stream,subject:s.id})+'"><span><b>'+esc(name)+'</b><small>'+esc(s.stream||w.subjects)+'</small></span><span class="arrow">›</span></a>';
+  }).join("");
+ }catch(e){app.querySelector("#classContent").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+}
+async function subjectPage(){
+ if(cls<6||cls>12||!subjectId){home();return}
+ const back=link({page:"class",class:cls,stream:stream});
+ app.innerHTML=crumb([{label:w.home,href:"/"},{label:w.class+" "+cls,href:back},{label:w.subjectPage}])+pageTitle(lang==="hi"?"विषय":"Subject",w.subjectPage,back)+'<div id="subjectContent" class="loading">Loading subject…</div>';
+ try{
+  const data=await getJson("/api/subjects?class="+cls);
+  const s=(data.subjects||[]).find(function(x){return x.id===subjectId});
+  if(!s){app.querySelector("#subjectContent").innerHTML=empty("📘",w.noSubject,w.demoNote,back,w.back);return}
+  const title=lang==="hi"?(s.name_hi||s.name_en):s.name_en;
+  document.title=title+" | ACCSBV";
+  const [chapters,resources,questions]=await Promise.all([
+   getJson("/api/chapters?subject_id="+encodeURIComponent(subjectId)).catch(function(){return {chapters:[]}}),
+   getJson("/api/resources?subject_id="+encodeURIComponent(subjectId)).catch(function(){return {resources:[]}}),
+   getJson("/api/questions?subject_id="+encodeURIComponent(subjectId)).catch(function(){return {questions:[]}})
+  ]);
+  const features=[
+   ["chapters","📖",w.chapters,w.chapterSub,(chapters.chapters||[]).length],
+   ["materials","📚",w.materials,w.materialSub,(resources.resources||[]).length],
+   ["questions","✏️",w.questions,w.questionSub,(questions.questions||[]).length]
+  ];
+  app.querySelector("#subjectContent").innerHTML=
+   '<section class="panel"><div class="kicker" style="color:#6b8297">'+w.class+' '+cls+(s.stream?" · "+esc(s.stream):"")+'</div><h2 style="font-size:21px;margin:5px 0 4px">'+esc(title)+'</h2><p style="font-size:12px;color:var(--muted);margin:0">'+(lang==="hi"?"अपना पढ़ाई का सेक्शन चुनें।":"Choose a learning section.")+'</p></section>'+
+   '<div class="featuregrid">'+features.map(function(f){return '<a class="feature" href="'+link({page:"section",class:cls,stream:stream,subject:subjectId,section:f[0]})+'"><span class="featureicon">'+f[1]+'</span><span class="featurecopy"><b>'+f[2]+'</b><small>'+f[3]+'</small></span><span class="status">'+f[4]+' '+(lang==="hi"?"उपलब्ध":"available")+'</span></a>'}).join("")+'</div>'+
+   '<section class="panel" style="margin-top:12px"><div class="sectionhead"><div><h2>'+w.official+'</h2><p>'+(lang==="hi"?"इस विषय के लिए आधिकारिक पुस्तक और पाठ्यक्रम":"Official books and syllabus for this subject")+'</p></div></div><div class="resourcegrid">'+
+   '<a class="resource" href="https://ncert.nic.in/textbook.php" target="_blank" rel="noopener"><span class="resourcetop"><span class="pill">NCERT</span><span class="arrow">↗</span></span><b>'+w.books+'</b><p>'+w.booksSub+'</p></a>'+
+   '<a class="resource" href="https://cbseacademic.nic.in/curriculum_2027.html" target="_blank" rel="noopener"><span class="resourcetop"><span class="pill">CBSE</span><span class="arrow">↗</span></span><b>'+w.syllabus+'</b><p>'+w.syllabusSub+'</p></a>'+
+   '</div></section>';
+ }catch(e){app.querySelector("#subjectContent").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+}
+async function sectionPage(){
+ if(!subjectId||!["chapters","materials","questions"].includes(section)){home();return}
+ const back=link({page:"subject",class:cls,stream:stream,subject:subjectId});
+ const title=section==="chapters"?w.chapters:section==="materials"?w.materials:w.questions;
+ app.innerHTML=crumb([{label:w.home,href:"/"},{label:w.class+" "+cls,href:link({page:"class",class:cls,stream:stream})},{label:w.subjects,href:back},{label:title}])+pageTitle(title,w.coming,back)+'<section class="panel"><div id="sectionContent" class="loading">Loading…</div></section>';
+ try{
+  if(section==="chapters"){
+   const data=await getJson("/api/chapters?subject_id="+encodeURIComponent(subjectId));
+   const rows=data.chapters||[];
+   app.querySelector("#sectionContent").innerHTML=rows.length?rows.map(function(c){const t=lang==="hi"?(c.title_hi||c.title_en):c.title_en;const body=lang==="hi"?(c.content_hi||c.content_en):(c.content_en||c.content_hi);return '<article class="resource"><span class="pill">'+w.chapterNo+' '+esc(c.chapter_number)+'</span><b style="margin-top:7px">'+esc(t)+'</b><p>'+esc(body||"")+'</p></article>'}).join(""):empty("📖",w.noChapters,w.demoNote,"https://ncert.nic.in/textbook.php",w.books);
+  }else if(section==="materials"){
+   const data=await getJson("/api/resources?subject_id="+encodeURIComponent(subjectId));
+   const rows=data.resources||[];
+   app.querySelector("#sectionContent").innerHTML=rows.length?'<div class="resourcegrid">'+rows.map(function(r){const title=lang==="hi"?(r.title_hi||r.title):r.title;const body=lang==="hi"?(r.content_hi||r.content_en):(r.content_en||r.content_hi);return '<a class="resource" href="'+esc(r.file_url||"#")+'" '+(r.file_url?'target="_blank" rel="noopener"':'')+'><span class="resourcetop"><span class="pill">'+esc(r.resource_type||w.resourceType)+'</span><span class="arrow">↗</span></span><b>'+esc(title)+'</b><p>'+esc(body||"")+'</p></a>'}).join("")+'</div>':empty("📚",w.noMaterials,w.demoNote,"https://ncert.nic.in/textbook.php",w.books);
+  }else{
+   const data=await getJson("/api/questions?subject_id="+encodeURIComponent(subjectId));
+   const rows=data.questions||[];
+   app.querySelector("#sectionContent").innerHTML=rows.length?rows.map(function(q){const text=lang==="hi"?(q.question_hi||q.question_en):q.question_en;const answer=(q.answers||[]).find(function(a){return a.language===lang})||(q.answers||[])[0];return '<article class="resource"><div class="resourcetop"><span class="pill">'+esc(q.question_type)+'</span><span class="pill">'+esc(q.marks)+' '+w.marks+'</span></div><b>'+esc(text)+'</b><p>'+(answer?esc(answer.answer_text):"")+'</p></article>'}).join(""):empty("✏️",w.noQuestions,w.demoNote,"https://cbseacademic.nic.in/cbe/assessment.html",w.practice);
+  }
+ }catch(e){app.querySelector("#sectionContent").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+}
+function quickPage(){
+ const type=p.get("type")||"books";
+ const entries={
+  books:[w.books,"https://ncert.nic.in/textbook.php","Official NCERT textbook portal"],
+  syllabus:[w.syllabus,"https://cbseacademic.nic.in/curriculum_2027.html","Official CBSE curriculum"],
+  papers:[w.papers,"https://www.cbse.gov.in/cbsenew/question-paper.html","CBSE previous question paper archive"],
+  practice:[w.practice,"https://cbseacademic.nic.in/cbe/assessment.html","CBSE competency-based practice resources"]
+ };
+ const item=entries[type]||entries.books;
+ app.innerHTML=crumb([{label:w.home,href:"/"},{label:item[0]}])+pageTitle(item[0],w.official,"/")+
+ '<section class="panel">'+empty("🔗",item[0],item[2],item[1],w.openLink)+'</section>';
+}
+document.getElementById("languageButton").textContent=lang==="en"?"हिन्दी":"English";
+document.getElementById("languageButton").addEventListener("click",function(){
+ const q=new URLSearchParams(location.search);q.set("lang",lang==="en"?"hi":"en");location.href="/?"+q.toString();
+});
+if(page==="home")home();
+else if(page==="class")classPage();
+else if(page==="subject")subjectPage();
+else if(page==="section")sectionPage();
+else if(page==="quick")quickPage();
+else home();
+})();
+</script>
+</body>
+</html>
