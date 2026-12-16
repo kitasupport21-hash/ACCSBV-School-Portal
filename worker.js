@@ -361,7 +361,43 @@ async function handle(req,env){
   return json({ok:true});
  }
 
-if(p==="/api/admin/combinations"&&req.method==="GET"){
+
+if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
+  const q=await env.DB.prepare("SELECT id,session_name,start_date,end_date,is_current FROM academic_sessions ORDER BY session_name DESC").all();
+  return json({sessions:q.results||[]});
+ }
+ if(p==="/api/admin/academic-sessions"&&req.method==="POST"){
+  const b=await body(req),session=text(b.session_name,10),start=text(b.start_date,10)||null,end=text(b.end_date,10)||null,current=bool(b.is_current);
+  if(!/^\\d{4}-\\d{2}$/.test(session)||Number(session.slice(5))!==((Number(session.slice(0,4))+1)%100))return json({error:"Enter a session such as 2027-28."},400);
+  if(current)await env.DB.prepare("UPDATE academic_sessions SET is_current=0").run();
+  try{await env.DB.prepare("INSERT INTO academic_sessions(id,session_name,start_date,end_date,is_current) VALUES(?,?,?,?,?)").bind("session-"+session,session,start,end,current?1:0).run();}
+  catch(e){return json({error:"This academic session already exists."},409);}
+  return json({ok:true,session_name:session,is_current:current});
+ }
+ if(p==="/api/admin/academic-sessions/current"&&req.method==="PUT"){
+  const b=await body(req),session=text(b.session_name,10),row=await env.DB.prepare("SELECT id FROM academic_sessions WHERE session_name=?").bind(session).first();
+  if(!row)return json({error:"Academic session not found."},404);
+  await env.DB.prepare("UPDATE academic_sessions SET is_current=CASE WHEN session_name=? THEN 1 ELSE 0 END").bind(session).run();
+  return json({ok:true,session_name:session});
+ }
+ if(p==="/api/admin/curriculum-components"&&req.method==="GET"){
+  const q=await env.DB.prepare("SELECT id,class_number,academic_session,component_key,name_en,name_hi,component_type,description_en,description_hi,is_school_confirmed,is_published,sort_order FROM curriculum_components ORDER BY class_number,academic_session,sort_order").all();
+  return json({components:q.results||[]});
+ }
+ if((p==="/api/admin/curriculum-components"&&req.method==="POST")||(p.startsWith("/api/admin/curriculum-components/")&&req.method==="PUT")){
+  const b=await body(req),isNew=p==="/api/admin/curriculum-components",id=isNew?uuid():text(p.split("/").pop(),100);
+  const cls=Number(b.class_number),session=text(b.academic_session,20)||"2026-27",key=text(b.component_key,80),type=text(b.component_type,30);
+  const types=["mandatory","internal_assessment","module","optional"];
+  if(!Number.isInteger(cls)||cls<6||cls>12||!key||!text(b.name_en,200)||!text(b.name_hi,200)||!types.includes(type))return json({error:"Class, component key, bilingual names and a valid type are required."},400);
+  await env.DB.prepare("INSERT INTO curriculum_components(id,class_number,academic_session,component_key,name_en,name_hi,component_type,description_en,description_hi,is_school_confirmed,is_published,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(class_number,academic_session,component_key) DO UPDATE SET name_en=excluded.name_en,name_hi=excluded.name_hi,component_type=excluded.component_type,description_en=excluded.description_en,description_hi=excluded.description_hi,is_school_confirmed=excluded.is_school_confirmed,is_published=excluded.is_published,sort_order=excluded.sort_order").bind(id,cls,session,key,text(b.name_en,200),text(b.name_hi,200),type,text(b.description_en,4000),text(b.description_hi,4000),bool(b.is_school_confirmed)?1:0,bool(b.is_published)?1:0,Number(b.sort_order)||0).run();
+  const row=await env.DB.prepare("SELECT id FROM curriculum_components WHERE class_number=? AND academic_session=? AND component_key=?").bind(cls,session,key).first();
+  return json({ok:true,id:row.id});
+ }
+ if(p.startsWith("/api/admin/curriculum-components/")&&req.method==="DELETE"){
+  await env.DB.prepare("DELETE FROM curriculum_components WHERE id=?").bind(text(p.split("/").pop(),100)).run();
+  return json({ok:true});
+ }
+ if(p==="/api/admin/combinations"&&req.method==="GET"){
   const q=await env.DB.prepare("SELECT id,class_number,academic_session,stream_key,combination_code,name_en,name_hi,description_en,description_hi,is_school_confirmed,is_published,sort_order FROM subject_combinations ORDER BY class_number,stream_key,sort_order").all();
   const rows=q.results||[];
   for(const item of rows){const a=await env.DB.prepare("SELECT i.subject_id,i.is_required,i.sort_order,s.name_en,s.name_hi FROM subject_combination_items i JOIN subjects s ON s.id=i.subject_id WHERE i.combination_id=? ORDER BY i.sort_order").bind(item.id).all();item.subjects=a.results||[];}
