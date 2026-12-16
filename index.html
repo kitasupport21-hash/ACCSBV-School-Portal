@@ -34,19 +34,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 @media(max-width:600px){header{padding:17px 14px 22px}.wrap{padding:10px}.panel{padding:14px;border-radius:14px}.formGrid{grid-template-columns:1fr}.formGrid .wide{grid-column:auto}h1{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style></head>
-<body class="session-checking">
+<body>
 <header><div class="top"><div class="brand">ACCSBV · STUDENT PORTAL <a href="/teacher-portal" style="margin-left:10px;color:#dbeafe;font-size:12px;font-weight:600">Teacher login</a></div><button id="langBtn" class="secondary" type="button" onclick="toggleLang()">हिन्दी</button></div><h1>ACCSBV Jhilmil Colony</h1><p id="tagline">Your learning space · Classes 6–12 · CBSE</p></header>
 <main class="wrap">
-<section id="studentLogin" class="panel">
-<h2 id="loginTitle">Student Login</h2><p class="muted" id="loginHelp">Use the School ID and password provided by your school.</p>
-<form id="studentLoginForm" novalidate>
-<label id="idLabel">School ID</label><input id="schoolId" autocomplete="username" placeholder="Enter School ID">
-<label id="passwordLabel">Password</label><input id="studentPassword" type="password" autocomplete="current-password" placeholder="Enter password">
-<button type="submit" id="loginBtn" style="width:100%">Login</button><p id="loginMessage" class="message"></p>
-</form>
-</section>
-<section id="studentHome" class="hidden">
-<div class="toolbar"><button class="secondary" id="logoutBtn" onclick="studentLogout()">Logout</button></div>
+
+<section id="studentHome">
 <div class="panel"><h2 id="welcomeText">Welcome</h2><p class="muted" id="homeHint">Your class and study material appear here.</p><div class="grid" id="studentClasses"></div></div>
 <div class="panel hidden" id="subjectPanel"><div class="toolbar"><button class="secondary small" id="backClasses" onclick="showStudentClasses()">← Back</button></div><h2 id="subjectHeading"></h2><div id="subjectList"></div></div>
 <div class="panel hidden" id="chapterPanel"><div class="toolbar"><button class="secondary small" id="backSubjects" onclick="showSubjects()">← Subjects</button></div><h2 id="chapterHeading"></h2><div id="chapterList"></div><h3 id="resourceHeading" style="margin-top:18px">Study material</h3><div id="resourceList"></div><h3 id="questionHeading" style="margin-top:20px">Question Bank</h3><div id="questionList"></div></div>
@@ -62,8 +54,12 @@ hi:{tag:'आपकी पढ़ाई की जगह · कक्षा 6–12
 function el(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function toggleLang(){
- lang=lang==='en'?'hi':'en';var w=W[lang];el('langBtn').textContent=lang==='en'?'हिन्दी':'English';el('tagline').textContent=w.tag;el('loginTitle').textContent=w.login;el('loginHelp').textContent=w.help;el('idLabel').textContent=w.id;el('passwordLabel').textContent=w.pass;el('loginBtn').textContent=w.loginBtn;el('logoutBtn').textContent=w.logout;el('backClasses').textContent=w.back;el('backSubjects').textContent=w.back;
- if(studentToken){el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ');renderOwnClass();if(activeSubjectId&&!el('chapterPanel').classList.contains('hidden'))loadSubject(activeSubjectId,activeSubjectTitle)}
+ lang=lang==='en'?'hi':'en';var w=W[lang];
+ el('langBtn').textContent=lang==='en'?'हिन्दी':'English';
+ el('tagline').textContent=w.tag;
+ if(studentToken){el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+studentName}
+ renderOwnClass();
+ if(activeSubjectId&&!el('chapterPanel').classList.contains('hidden'))loadSubject(activeSubjectId,activeSubjectTitle);
 }
 async function api(path,body,token){
  var r=await fetch('/api'+path,{method:body?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:body?JSON.stringify(body):undefined});
@@ -82,6 +78,14 @@ async function studentLogin(){
 }
 function activateStudentSession(student,token){studentToken=token||'';studentClass=student.class_number||0;sharedAccess=!!student.shared_access;activeClass=0;el('studentLogin').classList.add('hidden');el('studentHome').classList.remove('hidden');el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+student.full_name;el('loginMessage').textContent='';renderOwnClass();studentHeartbeat();if(onlineTimer)clearInterval(onlineTimer);onlineTimer=setInterval(studentHeartbeat,60000)}
 async function restoreStudentSession(){try{var r=await fetch('/api/student/session');var j=await r.json();if(r.ok&&j.student)activateStudentSession(j.student,'')}catch(e){}finally{document.body.classList.remove('session-checking')}}
+var studentName='';
+function openStudentPortal(){
+ document.body.classList.remove('session-checking');
+ el('studentHome').classList.remove('hidden');
+ sharedAccess=true;studentClass=0;studentName='';
+ el('welcomeText').textContent=W[lang].welcome;
+ renderOwnClass();
+}
 function renderOwnClass(){var w=W[lang];el('homeHint').textContent=w.hint;var classes=sharedAccess?[6,7,8,9,10,11,12]:[studentClass];el('studentClasses').innerHTML=classes.map(function(n){return '<button class="classCard" onclick="loadSubjects('+n+')"><b>'+esc(w.class)+' '+n+'</b><span class="muted">CBSE · '+esc(w.subjects)+'</span></button>'}).join('')}
 async function loadSubjects(classNumber){
  var targetClass=sharedAccess?Number(classNumber):studentClass;if(!targetClass||targetClass<6||targetClass>12)return;activeClass=targetClass;
@@ -117,8 +121,7 @@ function showStudentClasses(){el('subjectPanel').classList.add('hidden');el('cha
 function showSubjects(){el('chapterPanel').classList.add('hidden')}
 async function studentHeartbeat(){try{var r=await fetch('/api/student/heartbeat',{method:'POST',headers:studentToken?{Authorization:'Bearer '+studentToken}:{}});if(r.ok){var j=await r.json();if(j.token)studentToken=j.token}else if(r.status===401){studentToken='';if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('loginMessage').textContent=lang==='hi'?'सेशन समाप्त हो गया। दोबारा लॉगिन करें।':'Session expired. Please sign in again.'}}catch(e){}}
 async function studentLogout(){try{await fetch('/api/student/logout',{method:'POST',headers:studentToken?{Authorization:'Bearer '+studentToken}:{}})}catch(e){}studentToken='';sharedAccess=false;activeClass=0;if(onlineTimer)clearInterval(onlineTimer);onlineTimer=null;el('studentHome').classList.add('hidden');el('studentLogin').classList.remove('hidden');el('studentPassword').value='';el('loginMessage').textContent=''}
-el('studentLoginForm').addEventListener('submit',function(event){event.preventDefault();studentLogin()});
-if(location.pathname==='/')restoreStudentSession();
+if(location.pathname==='/')openStudentPortal();
 </script>
 <script>
 var A={
