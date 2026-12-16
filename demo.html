@@ -115,8 +115,33 @@ button{font:inherit;cursor:pointer}
 @media(max-width:360px){
  .brandname small{font-size:10px}
  .langbtn,.homebtn{padding:8px 9px;font-size:12px}
- .classmeta b{font-size:13px}
+ .classmeta b{font-size:11px}
  .classmeta small{font-size:10px}
+}
+@media(max-width:700px){
+ .hero{padding:15px 16px}
+ .hero h1{font-size:22px}
+ .herofoot{margin-top:10px}
+ .classgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ .classcard{min-height:48px;justify-content:center;padding:7px 4px;gap:3px}
+ .classnumber{display:none}
+ .classmeta{width:100%;text-align:center}
+ .classmeta b{font-size:12px}
+ .classmeta small,.classcard .arrow{display:none}
+ .quick{min-height:54px;padding:8px}
+ .featuregrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .feature{min-height:110px;flex-direction:column;align-items:flex-start;padding:10px;gap:7px}
+ .featureicon{width:30px;height:30px;flex:none}
+ .featurecopy{width:100%}
+ .feature b{font-size:12px}
+ .feature small{font-size:10px}
+ .feature .status{padding:3px 6px;font-size:9px;white-space:normal}
+}
+@media(max-width:390px){
+ .sectionhead h2{font-size:15px}
+ .classmeta b{font-size:10px}
+ .quick b{font-size:11px}
+ .quick small{font-size:9px}
 }
 </style>
 </head>
