@@ -474,6 +474,8 @@ if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
   const values=[id,sid,num,text(b.title_en,200),text(b.title_hi,200),text(b.content_en,12000),text(b.content_hi,12000),publish?1:0,text(b.introduction_en,4000),text(b.introduction_hi,4000),text(b.learning_outcomes_en,4000),text(b.learning_outcomes_hi,4000),Number(b.sort_order)||num,session,"admin",reviewStatus];
   try{
    await env.DB.prepare("INSERT INTO chapters(id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,created_by,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET subject_id=excluded.subject_id,chapter_number=excluded.chapter_number,title_en=excluded.title_en,title_hi=excluded.title_hi,content_en=excluded.content_en,content_hi=excluded.content_hi,is_published=excluded.is_published,introduction_en=excluded.introduction_en,introduction_hi=excluded.introduction_hi,learning_outcomes_en=excluded.learning_outcomes_en,learning_outcomes_hi=excluded.learning_outcomes_hi,sort_order=excluded.sort_order,academic_session=excluded.academic_session,review_status=excluded.review_status").bind(...values).run();
+   const admin=await auth(req,env,"admin");
+   await env.DB.prepare("UPDATE content_reviews SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE content_type='chapter' AND content_id=? AND status='pending_review'").bind(publish?"approved":"pending_review",admin.sub,id).run();
   }catch(err){return json({error:"Could not save chapter. Check that the chapter number is unique within this subject and session."},409);}
   return json({ok:true,id});
  }
