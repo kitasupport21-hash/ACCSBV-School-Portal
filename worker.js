@@ -360,20 +360,43 @@ async function handle(req,env){
   await env.DB.prepare("DELETE FROM subjects WHERE id=?").bind(id).run();
   return json({ok:true});
  }
+
 if(p==="/api/admin/combinations"&&req.method==="GET"){
   const q=await env.DB.prepare("SELECT id,class_number,academic_session,stream_key,combination_code,name_en,name_hi,description_en,description_hi,is_school_confirmed,is_published,sort_order FROM subject_combinations ORDER BY class_number,stream_key,sort_order").all();
   const rows=q.results||[];
   for(const item of rows){const a=await env.DB.prepare("SELECT i.subject_id,i.is_required,i.sort_order,s.name_en,s.name_hi FROM subject_combination_items i JOIN subjects s ON s.id=i.subject_id WHERE i.combination_id=? ORDER BY i.sort_order").bind(item.id).all();item.subjects=a.results||[];}
   return json({combinations:rows});
  }
+ if(p==="/api/admin/combinations"&&req.method==="POST"){
+  const b=await body(req),cls=Number(b.class_number),session=text(b.academic_session,20)||"2026-27",stream=text(b.stream_key,20),code=text(b.combination_code,40).toLowerCase();
+  const required=[...new Set((Array.isArray(b.required_subject_ids)?b.required_subject_ids:[]).map(x=>text(x,100)).filter(Boolean))];
+  const optional=[...new Set((Array.isArray(b.optional_subject_ids)?b.optional_subject_ids:[]).map(x=>text(x,100)).filter(Boolean))].filter(x=>!required.includes(x));
+  const confirmed=bool(b.is_school_confirmed),published=bool(b.is_published);
+  if(![11,12].includes(cls)||!["Science","Commerce","Arts"].includes(stream)||!code||!text(b.name_en,150)||!text(b.name_hi,150)||!required.length)return json({error:"Choose class, stream, code, bilingual names and at least one required subject."},400);
+  if(published&&!confirmed)return json({error:"Confirm the school offering before publishing this combination."},400);
+  const selected=required.concat(optional);
+  for(const sid of selected){
+   const sub=await env.DB.prepare("SELECT class_number,stream,academic_session,is_published,is_school_confirmed FROM subjects WHERE id=?").bind(sid).first();
+   if(!sub||sub.class_number!==cls||sub.academic_session!==session||![stream,"Common"].includes(sub.stream))return json({error:"Selected subjects must match the class, session and stream."},400);
+   if(published&&(!sub.is_published||!sub.is_school_confirmed))return json({error:"Confirm and publish every selected subject first."},400);
+  }
+  const id=uuid();
+  try{await env.DB.prepare("INSERT INTO subject_combinations(id,class_number,academic_session,stream_key,combination_code,name_en,name_hi,description_en,description_hi,is_school_confirmed,is_published,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,cls,session,stream,code,text(b.name_en,150),text(b.name_hi,150),text(b.description_en,1000),text(b.description_hi,1000),confirmed?1:0,published?1:0,Number(b.sort_order)||0).run();}
+  catch(e){return json({error:"Combination code already exists for this class and session."},409);}
+  let order=0;
+  for(const sid of required)await env.DB.prepare("INSERT INTO subject_combination_items(id,combination_id,subject_id,is_required,sort_order) VALUES(?,?,?,?,?)").bind(uuid(),id,sid,1,++order).run();
+  for(const sid of optional)await env.DB.prepare("INSERT INTO subject_combination_items(id,combination_id,subject_id,is_required,sort_order) VALUES(?,?,?,?,?)").bind(uuid(),id,sid,0,++order).run();
+  return json({ok:true,id,is_published:published});
+ }
  if(p.startsWith("/api/admin/combinations/")&&req.method==="PUT"){
   const id=text(p.split("/").pop(),100),b=await body(req),confirmed=bool(b.is_school_confirmed),published=bool(b.is_published);
-  if(published&&!confirmed)return json({error:"Confirm that the school offers this subject combination before publishing it."},400);
-  const combo=await env.DB.prepare("SELECT id FROM subject_combinations WHERE id=?").bind(id).first();if(!combo)return json({error:"Combination not found."},404);
+  if(published&&!confirmed)return json({error:"Confirm the school offering before publishing this combination."},400);
+  const combo=await env.DB.prepare("SELECT id FROM subject_combinations WHERE id=?").bind(id).first();
+  if(!combo)return json({error:"Combination not found."},404);
   await env.DB.prepare("UPDATE subject_combinations SET is_school_confirmed=?,is_published=?,description_en=?,description_hi=? WHERE id=?").bind(confirmed?1:0,published?1:0,text(b.description_en,1000),text(b.description_hi,1000),id).run();
   return json({ok:true,id,is_published:published});
  }
-  if(p==="/api/admin/chapters"&&req.method==="GET"){
+   if(p==="/api/admin/chapters"&&req.method==="GET"){
   const sid=text(u.searchParams.get("subject_id"),100),q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,is_published FROM chapters WHERE subject_id=? ORDER BY academic_session,sort_order,chapter_number").bind(sid).all();
   return json({chapters:q.results||[]});
  }
