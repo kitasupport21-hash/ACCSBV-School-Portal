@@ -66,7 +66,7 @@ async function adminOnly(req,env){const a=await auth(req,env,"admin");return a?n
 
 async function getAcademicSession(env,requested){
  const value=String(requested||"").trim();
- if(value&&/^\\d{4}-\\d{2}$/.test(value))return value;
+ if(value&&/^[0-9]{4}-[0-9]{2}$/.test(value))return value;
  const row=await env.DB.prepare("SELECT session_name FROM academic_sessions WHERE is_current=1 ORDER BY session_name DESC LIMIT 1").first();
  return row&&row.session_name?row.session_name:"2026-27";
 }
@@ -387,10 +387,10 @@ if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
  }
  if(p==="/api/admin/academic-sessions"&&req.method==="POST"){
   const b=await body(req),session=text(b.session_name,10),start=text(b.start_date,10)||null,end=text(b.end_date,10)||null,current=bool(b.is_current);
-  if(!/^\\d{4}-\\d{2}$/.test(session)||Number(session.slice(5))!==((Number(session.slice(0,4))+1)%100))return json({error:"Enter a session such as 2027-28."},400);
-  if(current)await env.DB.prepare("UPDATE academic_sessions SET is_current=0").run();
-  try{await env.DB.prepare("INSERT INTO academic_sessions(id,session_name,start_date,end_date,is_current) VALUES(?,?,?,?,?)").bind("session-"+session,session,start,end,current?1:0).run();}
+  if(!/^[0-9]{4}-[0-9]{2}$/.test(session)||Number(session.slice(5))!==((Number(session.slice(0,4))+1)%100))return json({error:"Enter a session such as 2027-28."},400);
+  try{await env.DB.prepare("INSERT INTO academic_sessions(id,session_name,start_date,end_date,is_current) VALUES(?,?,?,?,0)").bind("session-"+session,session,start,end).run();}
   catch(e){return json({error:"This academic session already exists."},409);}
+  if(current)await env.DB.prepare("UPDATE academic_sessions SET is_current=CASE WHEN session_name=? THEN 1 ELSE 0 END").bind(session).run();
   return json({ok:true,session_name:session,is_current:current});
  }
  if(p==="/api/admin/academic-sessions/current"&&req.method==="PUT"){
