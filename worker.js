@@ -163,7 +163,7 @@ async function handle(req,env){
    if(!Number.isInteger(num)||num<1||!text(b.title_en,200)||!text(b.title_hi,200))return json({error:"Chapter number and both language titles are required."},400);
    const id=uuid(),session=assignment.academic_session;
    const values=[id,sid,num,text(b.title_en,200),text(b.title_hi,200),text(b.content_en,12000),text(b.content_hi,12000),0,text(b.introduction_en,4000),text(b.introduction_hi,4000),text(b.learning_outcomes_en,4000),text(b.learning_outcomes_hi,4000),Number(b.sort_order)||num,session,a.sub];
-   try{await env.DB.prepare("INSERT INTO chapters(id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(...values).run();}
+   try{await env.DB.prepare("INSERT INTO chapters(id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,created_by,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review')").bind(...values).run();}
    catch(e){return json({error:"Could not submit this chapter. Check for a duplicate chapter number."},409);}
    await env.DB.prepare("INSERT INTO content_reviews(id,content_type,content_id,submitted_by,status) VALUES(?, 'chapter', ?, ?, 'pending_review')").bind(uuid(),id,a.sub).run();
    return json({ok:true,id,status:"pending_review",is_published:false});
