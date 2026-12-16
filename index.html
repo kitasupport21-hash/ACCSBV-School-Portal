@@ -39,7 +39,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <main class="wrap">
 
 <section id="studentHome">
-<div class="panel"><h2 id="welcomeText">Welcome</h2><p class="muted" id="homeHint">Your class and study material appear here.</p><div class="grid" id="studentClasses"></div></div>
+<div class="panel"><h2 id="welcomeText">Welcome</h2><p class="muted" id="homeHint">Your class and study material appear here.</p><div class="grid" id="studentClasses"></div></div><div class="panel" id="officialResources"><h2 id="officialHeading">Official CBSE resources</h2><p id="officialNote" class="muted"></p><div class="grid" id="officialResourceCards"></div></div>
 <div class="panel hidden" id="subjectPanel"><div class="toolbar"><button class="secondary small" id="backClasses" onclick="showStudentClasses()">← Back</button></div><h2 id="subjectHeading"></h2><div id="subjectList"></div></div>
 <div class="panel hidden" id="chapterPanel"><div class="toolbar"><button class="secondary small" id="backSubjects" onclick="showSubjects()">← Subjects</button></div><h2 id="chapterHeading"></h2><div id="chapterList"></div><h3 id="resourceHeading" style="margin-top:18px">Study material</h3><div id="resourceList"></div><h3 id="questionHeading" style="margin-top:20px">Question Bank</h3><div id="questionList"></div></div>
 </section>
@@ -48,15 +48,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 <script>
 var lang='en',studentToken='',studentClass=0,sharedAccess=false,activeClass=0,activeSubjectId='',activeSubjectTitle='',adminToken='',onlineTimer=null,adminTimer=null,adminTab='overview';
 var W={
-en:{tag:'Your learning space · Classes 6–12 · CBSE',login:'Student Login',help:'Enter the School ID and password assigned to you by the school.',id:'School ID',pass:'Password',loginBtn:'Login',welcome:'Welcome',hint:'Choose your class below to open study material.',logout:'Logout',back:'← Back',subjects:'Subjects',chapters:'Chapters',resources:'Study material',questions:'Question Bank',answer:'Answer',showAnswer:'Show answer',emptyQuestions:'No verified questions published yet.',emptySubjects:'No published subjects yet.',emptyChapters:'No published chapters yet.',emptyResources:'No published material yet.',open:'Open',class:'Class'},
-hi:{tag:'आपकी पढ़ाई की जगह · कक्षा 6–12 · CBSE',login:'विद्यार्थी लॉगिन',help:'स्कूल द्वारा दिया गया School ID और पासवर्ड डालें।',id:'School ID',pass:'पासवर्ड',loginBtn:'लॉगिन',welcome:'स्वागत है',hint:'पढ़ाई की सामग्री देखने के लिए नीचे अपनी कक्षा चुनें।',logout:'लॉगआउट',back:'← वापस',subjects:'विषय',chapters:'अध्याय',resources:'पढ़ाई की सामग्री',questions:'प्रश्न बैंक',answer:'उत्तर',showAnswer:'उत्तर देखें',emptyQuestions:'अभी कोई सत्यापित प्रश्न प्रकाशित नहीं है।',emptySubjects:'अभी कोई विषय प्रकाशित नहीं है।',emptyChapters:'अभी कोई अध्याय प्रकाशित नहीं है।',emptyResources:'अभी सामग्री प्रकाशित नहीं है।',open:'खोलें',class:'कक्षा'}
+en:{tag:'Your learning space · Classes 6–12 · CBSE',login:'Student Login',help:'Enter the School ID and password assigned to you by the school.',id:'School ID',pass:'Password',loginBtn:'Login',welcome:'Welcome',hint:'Choose your class below to open study material.',logout:'Logout',back:'← Back',subjects:'Subjects',chapters:'Chapters',resources:'Study material',questions:'Question Bank',answer:'Answer',showAnswer:'Show answer',emptyQuestions:'No verified questions published yet.',emptySubjects:'No published subjects yet.',emptyChapters:'No published chapters yet.',emptyResources:'No published material yet.',open:'Open',class:'Class',officialHeading:'Official CBSE resources',officialNote:'Official papers, question banks and practice resources. Board papers are for Classes X and XII; 2021 board exams were cancelled.',
+hi:{tag:'आपकी पढ़ाई की जगह · कक्षा 6–12 · CBSE',login:'विद्यार्थी लॉगिन',help:'स्कूल द्वारा दिया गया School ID और पासवर्ड डालें।',id:'School ID',pass:'पासवर्ड',loginBtn:'लॉगिन',welcome:'स्वागत है',hint:'पढ़ाई की सामग्री देखने के लिए नीचे अपनी कक्षा चुनें।',logout:'लॉगआउट',back:'← वापस',subjects:'विषय',chapters:'अध्याय',resources:'पढ़ाई की सामग्री',questions:'प्रश्न बैंक',answer:'उत्तर',showAnswer:'उत्तर देखें',emptyQuestions:'अभी कोई सत्यापित प्रश्न प्रकाशित नहीं है।',emptySubjects:'अभी कोई विषय प्रकाशित नहीं है।',emptyChapters:'अभी कोई अध्याय प्रकाशित नहीं है।',emptyResources:'अभी सामग्री प्रकाशित नहीं है।',open:'खोलें',class:'कक्षा',officialHeading:'CBSE के आधिकारिक पढ़ाई संसाधन',officialNote:'आधिकारिक प्रश्नपत्र, प्रश्न बैंक और अभ्यास सामग्री। बोर्ड प्रश्नपत्र कक्षा 10 और 12 के हैं; 2021 की बोर्ड परीक्षाएँ रद्द हुई थीं।'}
 };
 function el(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function toggleLang(){
  lang=lang==='en'?'hi':'en';var w=W[lang];
  el('langBtn').textContent=lang==='en'?'हिन्दी':'English';
- el('tagline').textContent=w.tag;
+ el('tagline').textContent=w.tag;renderOfficialResources();
  if(studentToken){el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+studentName}
  renderOwnClass();
  if(activeSubjectId&&!el('chapterPanel').classList.contains('hidden'))loadSubject(activeSubjectId,activeSubjectTitle);
@@ -79,12 +79,36 @@ async function studentLogin(){
 function activateStudentSession(student,token){studentToken=token||'';studentClass=student.class_number||0;sharedAccess=!!student.shared_access;activeClass=0;el('studentLogin').classList.add('hidden');el('studentHome').classList.remove('hidden');el('welcomeText').textContent=(lang==='hi'?'स्वागत है, ':'Welcome, ')+student.full_name;el('loginMessage').textContent='';renderOwnClass();studentHeartbeat();if(onlineTimer)clearInterval(onlineTimer);onlineTimer=setInterval(studentHeartbeat,60000)}
 async function restoreStudentSession(){try{var r=await fetch('/api/student/session');var j=await r.json();if(r.ok&&j.student)activateStudentSession(j.student,'')}catch(e){}finally{document.body.classList.remove('session-checking')}}
 var studentName='';
+function renderOfficialResources(){
+ var isHindi=lang==='hi';
+ var items=[
+  {title:isHindi?'कक्षा 10 · CBSE बोर्ड पेपर 2022–2026':'Class X · CBSE board papers 2022–2026',desc:isHindi?'आधिकारिक CBSE प्रश्नपत्र संग्रह':'Official CBSE question-paper archive',url:'https://www.cbse.gov.in/cbsenew/question-paper.html'},
+  {title:isHindi?'कक्षा 12 · CBSE बोर्ड पेपर 2022–2026':'Class XII · CBSE board papers 2022–2026',desc:isHindi?'आधिकारिक CBSE प्रश्नपत्र संग्रह':'Official CBSE question-paper archive',url:'https://www.cbse.gov.in/cbsenew/question-paper.html'},
+  {title:isHindi?'कक्षा 10 · पुराने पेपर 2020':'Class X · Previous papers 2020',desc:isHindi?'CBSE का आधिकारिक 2020 पेपर पेज':'Official CBSE 2020 paper page',url:'https://www.cbse.gov.in/curric~1/qpms2020/qp10-2020.html'},
+  {title:isHindi?'कक्षा 12 · पुराने पेपर 2020':'Class XII · Previous papers 2020',desc:isHindi?'CBSE का आधिकारिक 2020 पेपर पेज':'Official CBSE 2020 paper page',url:'https://www.cbse.gov.in/curric~1/qpms2020/qp12-2020.html'},
+  {title:isHindi?'कक्षा 10 · बोर्ड पेपर 2018':'Class X · Board papers 2018',desc:isHindi?'आधिकारिक CBSE संग्रह':'Official CBSE archive',url:'https://www.cbse.gov.in/curric~1/qpms2018/qp10-2018.html'},
+  {title:isHindi?'कक्षा 12 · बोर्ड पेपर 2018':'Class XII · Board papers 2018',desc:isHindi?'आधिकारिक CBSE संग्रह':'Official CBSE archive',url:'https://www.cbse.gov.in/curric~1/qpms2018/qp12-2018.html'},
+  {title:isHindi?'कक्षा 10 · बोर्ड पेपर 2017':'Class X · Board papers 2017',desc:isHindi?'आधिकारिक CBSE संग्रह':'Official CBSE archive',url:'https://www.cbse.gov.in/curric~1/qpms2017/qp-10-2017.html'},
+  {title:isHindi?'कक्षा 12 · बोर्ड पेपर 2017':'Class XII · Board papers 2017',desc:isHindi?'आधिकारिक CBSE संग्रह':'Official CBSE archive',url:'https://www.cbse.gov.in/curric~1/qpms2017/qp-12-2017.html'},
+  {title:isHindi?'कक्षा 10 · CBSE अभ्यास प्रश्न बैंक':'Class X · CBSE practice question bank',desc:isHindi?'2,000 से अधिक अभ्यास प्रश्न और step-by-step समाधान':'More than 2,000 practice questions with step-by-step solutions',url:'https://cbseacademic.nic.in/revision10.html'},
+  {title:isHindi?'कक्षा 12 · CBSE प्रश्न बैंक':'Class XII · CBSE question bank',desc:isHindi?'CBSE के उपलब्ध 12 विषयों का प्रश्न बैंक':'CBSE question bank for 12 listed subjects',url:'https://cbseacademic.nic.in/qbclass12.html'},
+  {title:isHindi?'कक्षा 6–10 · योग्यता आधारित अभ्यास':'Classes 6–10 · Competency-based practice',desc:isHindi?'गणित, विज्ञान और English के अभ्यास संसाधन':'Practice resources for Maths, Science and English',url:'https://cbseacademic.nic.in/cbe/assessment.html'},
+  {title:isHindi?'कक्षा 10 · नमूना पेपर 2026–27':'Class X · Sample papers 2026–27',desc:isHindi?'आधिकारिक Sample Question Papers और Marking Schemes':'Official sample question papers and marking schemes',url:'https://cbseacademic.nic.in/sqp_classx_2026-27.html'},
+  {title:isHindi?'कक्षा 12 · नमूना पेपर 2026–27':'Class XII · Sample papers 2026–27',desc:isHindi?'आधिकारिक Sample Question Papers और Marking Schemes':'Official sample question papers and marking schemes',url:'https://cbseacademic.nic.in/SQP_CLASSXII_2026-27.html'}
+ ];
+ el('officialHeading').textContent=W[lang].officialHeading;
+ el('officialNote').textContent=W[lang].officialNote;
+ el('officialResourceCards').innerHTML=items.map(function(x){
+  return '<a class="subjectCard" style="display:block;text-decoration:none" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(x.title)+'</b><div class="muted">'+esc(x.desc)+'</div></a>';
+ }).join('');
+}
+
 function openStudentPortal(){
  document.body.classList.remove('session-checking');
  el('studentHome').classList.remove('hidden');
  sharedAccess=true;studentClass=0;studentName='';
  el('welcomeText').textContent=W[lang].welcome;
- renderOwnClass();
+ renderOwnClass();renderOfficialResources();
 }
 function renderOwnClass(){var w=W[lang];el('homeHint').textContent=w.hint;var classes=sharedAccess?[6,7,8,9,10,11,12]:[studentClass];el('studentClasses').innerHTML=classes.map(function(n){return '<button class="classCard" onclick="loadSubjects('+n+')"><b>'+esc(w.class)+' '+n+'</b><span class="muted">CBSE · '+esc(w.subjects)+'</span></button>'}).join('')}
 async function loadSubjects(classNumber){
