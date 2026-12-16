@@ -149,14 +149,33 @@ async function handle(req,env){
    const q=await env.DB.prepare("SELECT a.class_number,a.subject_id,s.name_en,s.name_hi FROM teacher_subject_assignments a LEFT JOIN subjects s ON s.id=a.subject_id WHERE a.teacher_id=? ORDER BY a.class_number,s.name_en").bind(a.sub).all();
    return json({assignments:q.results||[]});
   }
-  if(p==="/api/teacher/resources"&&req.method==="POST"){
-   const b=await body(req),sid=text(b.subject_id,100),chapterId=text(b.chapter_id,100)||null,title=text(b.title,250),rtype=text(b.resource_type,40),types=["note","chapter_notes","worksheet","revision","assignment","project","practical","other"];
+  if(p==="/api/teacher/chapters"&&req.method==="GET"){
+   const sid=text(u.searchParams.get("subject_id"),100);
+   const assignment=await env.DB.prepare("SELECT s.academic_session FROM teacher_subject_assignments a JOIN subjects s ON s.id=a.subject_id WHERE a.teacher_id=? AND a.subject_id=?").bind(a.sub,sid).first();
+   if(!assignment)return json({error:"You are not assigned to this subject."},403);
+   const q=await env.DB.prepare("SELECT id,subject_id,chapter_number,title_en,title_hi,academic_session,is_published FROM chapters WHERE subject_id=? AND academic_session=? ORDER BY sort_order,chapter_number").bind(sid,assignment.academic_session).all();
+   return json({chapters:q.results||[]});
+  }
+  if(p==="/api/teacher/chapters"&&req.method==="POST"){
+   const b=await body(req),sid=text(b.subject_id,100),num=Number(b.chapter_number);
+   const assignment=await env.DB.prepare("SELECT s.academic_session FROM teacher_subject_assignments a JOIN subjects s ON s.id=a.subject_id WHERE a.teacher_id=? AND a.subject_id=?").bind(a.sub,sid).first();
+   if(!assignment)return json({error:"You are not assigned to this subject."},403);
+   if(!Number.isInteger(num)||num<1||!text(b.title_en,200)||!text(b.title_hi,200))return json({error:"Chapter number and both language titles are required."},400);
+   const id=uuid(),session=assignment.academic_session;
+   const values=[id,sid,num,text(b.title_en,200),text(b.title_hi,200),text(b.content_en,12000),text(b.content_hi,12000),0,text(b.introduction_en,4000),text(b.introduction_hi,4000),text(b.learning_outcomes_en,4000),text(b.learning_outcomes_hi,4000),Number(b.sort_order)||num,session,a.sub];
+   try{await env.DB.prepare("INSERT INTO chapters(id,subject_id,chapter_number,title_en,title_hi,content_en,content_hi,is_published,introduction_en,introduction_hi,learning_outcomes_en,learning_outcomes_hi,sort_order,academic_session,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(...values).run();}
+   catch(e){return json({error:"Could not submit this chapter. Check for a duplicate chapter number."},409);}
+   await env.DB.prepare("INSERT INTO content_reviews(id,content_type,content_id,submitted_by,status) VALUES(?, 'chapter', ?, ?, 'pending_review')").bind(uuid(),id,a.sub).run();
+   return json({ok:true,id,status:"pending_review",is_published:false});
+  }
+   if(p==="/api/teacher/resources"&&req.method==="POST"){
+   const b=await body(req),sid=text(b.subject_id,100),chapterId=text(b.chapter_id,100)||null,title=text(b.title,250),titleHi=text(b.title_hi,250),rtype=text(b.resource_type,40),types=["note","chapter_notes","worksheet","revision","assignment","project","practical","other"];
    const assignment=await env.DB.prepare("SELECT class_number FROM teacher_subject_assignments WHERE teacher_id=? AND subject_id=?").bind(a.sub,sid).first();
    if(!assignment)return json({error:"You are not assigned to this subject."},403);
    if(!title||!types.includes(rtype))return json({error:"Enter a title and valid resource type."},400);
    const id=uuid(),cls=Number(assignment.class_number),session=await getAcademicSession(env,null);
    if(chapterId){const chapter=await env.DB.prepare("SELECT id FROM chapters WHERE id=? AND subject_id=? AND academic_session=?").bind(chapterId,sid,session).first();if(!chapter)return json({error:"The selected chapter does not belong to your assigned subject."},400);}
-   await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,chapter_id,academic_session,title,resource_type,exam_year,language,file_url,file_id,is_verified,is_published,content_en,content_hi,created_by,review_status) VALUES(?,?,?,?,?,?,?,NULL,?,NULL,NULL,0,0,?,?,?,'pending_review')").bind(id,cls,sid,chapterId,session,title,rtype,["hi","en","both"].includes(b.language)?b.language:"both",text(b.content_en,12000),text(b.content_hi,12000),a.sub).run();
+   await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,chapter_id,academic_session,title,title_hi,resource_type,exam_year,language,file_url,file_id,is_verified,is_published,content_en,content_hi,created_by,review_status) VALUES(?,?,?,?,?,?,?,?,NULL,?,NULL,NULL,0,0,?,?,?,'pending_review')").bind(id,cls,sid,chapterId,session,title,titleHi,rtype,["hi","en","both"].includes(b.language)?b.language:"both",text(b.content_en,12000),text(b.content_hi,12000),a.sub).run();
    await env.DB.prepare("INSERT INTO content_reviews(id,content_type,content_id,submitted_by,status) VALUES(?, 'study_resource', ?, ?, 'pending_review')").bind(uuid(),id,a.sub).run();
    await env.DB.prepare("INSERT INTO audit_logs(id,actor_type,actor_id,action,target_type,target_id) VALUES(?,'teacher',?,'submit_resource','study_resource',?)").bind(uuid(),a.sub,id).run();
    return json({ok:true,id,status:"pending_review"});
@@ -231,7 +250,7 @@ async function handle(req,env){
   if(!id)return json({error:"Choose a chapter."},400);
   const chapter=await env.DB.prepare("SELECT c.id,c.subject_id,c.chapter_number,c.title_en,c.title_hi,c.content_en,c.content_hi,c.introduction_en,c.introduction_hi,c.learning_outcomes_en,c.learning_outcomes_hi,c.academic_session,s.class_number,s.name_en AS subject_name_en,s.name_hi AS subject_name_hi FROM chapters c JOIN subjects s ON s.id=c.subject_id WHERE c.id=? AND c.academic_session=? AND c.is_published=1 AND s.is_published=1 AND s.is_school_confirmed=1 AND s.academic_session=?").bind(id,session,session).first();
   if(!chapter)return json({error:"Chapter not available."},404);
-  const resources=await env.DB.prepare("SELECT id,title,resource_type,exam_year,language,file_url,content_en,content_hi,chapter_id FROM study_resources WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND is_verified=1 AND review_status='approved' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
+  const resources=await env.DB.prepare("SELECT id,title,title_hi,resource_type,exam_year,language,file_url,content_en,content_hi,chapter_id FROM study_resources WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND is_verified=1 AND review_status='approved' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
   const q=await env.DB.prepare("SELECT id,question_en,question_hi,question_type,marks,language,options_en,options_hi FROM question_bank WHERE chapter_id=? AND class_number=? AND academic_session=? AND is_published=1 AND verification_status='verified' ORDER BY created_at DESC").bind(id,chapter.class_number,session).all();
   const questions=q.results||[];
   for(const item of questions){const answers=await env.DB.prepare("SELECT language,answer_text,explanation FROM question_answers WHERE question_id=? AND is_verified=1 ORDER BY language").bind(item.id).all();item.answers=answers.results||[];}
@@ -451,7 +470,7 @@ if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
   await env.DB.prepare("DELETE FROM chapters WHERE id=?").bind(text(p.split("/").pop(),100)).run();return json({ok:true});
  }
  if(p==="/api/admin/resources"&&req.method==="GET"){
-  const q=await env.DB.prepare("SELECT id,subject_id,chapter_id,class_number,academic_session,title,resource_type,exam_year,language,file_url,file_id,content_en,content_hi,is_verified,is_published,review_status,created_by FROM study_resources ORDER BY class_number,title LIMIT 1000").all();
+  const q=await env.DB.prepare("SELECT id,subject_id,chapter_id,class_number,academic_session,title,title_hi,resource_type,exam_year,language,file_url,file_id,content_en,content_hi,is_verified,is_published,review_status,created_by FROM study_resources ORDER BY class_number,title LIMIT 1000").all();
   return json({resources:q.results||[]});
  }
  if(p==="/api/admin/resources"&&req.method==="POST"||p.startsWith("/api/admin/resources/")&&req.method==="PUT"){
@@ -470,7 +489,7 @@ if(p==="/api/admin/academic-sessions"&&req.method==="GET"){
   const fileId=text(b.file_id,100)||null;
   if(fileId){const file=await env.DB.prepare("SELECT id FROM uploaded_files WHERE id=?").bind(fileId).first();if(!file)return json({error:"Uploaded file record not found."},404);}
   const status=published&&verified?"approved":"draft";
-  await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,chapter_id,academic_session,title,resource_type,exam_year,language,file_url,file_id,is_verified,is_published,content_en,content_hi,review_status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET class_number=excluded.class_number,subject_id=excluded.subject_id,chapter_id=excluded.chapter_id,academic_session=excluded.academic_session,title=excluded.title,resource_type=excluded.resource_type,exam_year=excluded.exam_year,language=excluded.language,file_url=excluded.file_url,file_id=excluded.file_id,is_verified=excluded.is_verified,is_published=excluded.is_published,content_en=excluded.content_en,content_hi=excluded.content_hi,review_status=excluded.review_status").bind(id,cls,sid,chapterId,session,text(b.title,250),rtype,year,["hi","en","both"].includes(b.language)?b.language:"both",url,fileId,verified?1:0,published?1:0,text(b.content_en,12000),text(b.content_hi,12000),status,"admin").run();
+  await env.DB.prepare("INSERT INTO study_resources(id,class_number,subject_id,chapter_id,academic_session,title,title_hi,resource_type,exam_year,language,file_url,file_id,is_verified,is_published,content_en,content_hi,review_status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET class_number=excluded.class_number,subject_id=excluded.subject_id,chapter_id=excluded.chapter_id,academic_session=excluded.academic_session,title=excluded.title,title_hi=excluded.title_hi,resource_type=excluded.resource_type,exam_year=excluded.exam_year,language=excluded.language,file_url=excluded.file_url,file_id=excluded.file_id,is_verified=excluded.is_verified,is_published=excluded.is_published,content_en=excluded.content_en,content_hi=excluded.content_hi,review_status=excluded.review_status").bind(id,cls,sid,chapterId,session,text(b.title,250),text(b.title_hi,250),rtype,year,["hi","en","both"].includes(b.language)?b.language:"both",url,fileId,verified?1:0,published?1:0,text(b.content_en,12000),text(b.content_hi,12000),status,"admin").run();
   return json({ok:true,id,is_published:published,review_status:status});
  }
  if(p.startsWith("/api/admin/resources/")&&req.method==="DELETE"){
