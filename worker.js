@@ -81,8 +81,12 @@ async function handle(req,env){
   if(!name||!schoolId||!roll||!Number.isInteger(cls)||cls<6||cls>12)return json({error:"Enter your name, class, roll number and School ID."},400);
   if(cls>=11&&!["Arts","Science","Commerce"].includes(stream))return json({error:"Choose Arts, Science or Commerce for Class 11 and 12."},400);
   if(cls<=10&&stream)return json({error:"Stream is not required for Classes 6 to 10."},400);
+  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+  const rateKey=hex(await crypto.subtle.digest("SHA-256",enc("demo-entry|"+ip)));
+  if(await checkLoginRate(env,rateKey)>=12)return json({error:"Too many attempts. Please wait 15 minutes and try again."},429);
   const expected=env.SCHOOL_DEMO_ACCESS_CODE||SHARED_SCHOOL_ID;
-  if(!constantTimeEqual(schoolId,expected))return json({error:"Incorrect School ID. Please check and try again."},401);
+  if(!constantTimeEqual(schoolId,expected)){await recordLoginFailure(env,rateKey);return json({error:"Incorrect School ID. Please check and try again."},401);}
+  await clearLoginFailures(env,rateKey);
   const student={full_name:name,class_number:cls,roll_number:roll,school_id:schoolId,stream:cls>=11?stream:""};
   const token=await sign({type:"demo_student",...student,exp:Date.now()+24*60*60*1000},env.AUTH_SECRET);
   return json({ok:true,student},200,{"Set-Cookie":"accsbv_demo_session="+token+"; Max-Age=86400; Path=/; HttpOnly; Secure; SameSite=Lax"});
