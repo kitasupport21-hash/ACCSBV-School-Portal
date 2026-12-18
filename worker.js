@@ -75,6 +75,33 @@ async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":u.origin,"Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Allow-Methods":"GET, POST, PUT, DELETE, OPTIONS","Vary":"Origin"}});
  if(p==="/")return new Response(DEMO_HTML,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
  if(p==="/owner-portal"||p==="/teacher-portal")return new Response(HTML,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+ if(p==="/api/demo/login"&&req.method==="POST"){
+  if(!env.AUTH_SECRET)return json({error:"Demo login is temporarily unavailable."},503);
+  const b=await body(req),name=text(b.full_name,100),schoolId=text(b.school_id,100),roll=text(b.roll_number,30),cls=Number(b.class_number),stream=text(b.stream,20);
+  if(!name||!schoolId||!roll||!Number.isInteger(cls)||cls<6||cls>12)return json({error:"Enter your name, class, roll number and School ID."},400);
+  if(cls>=11&&!["Arts","Science","Commerce"].includes(stream))return json({error:"Choose Arts, Science or Commerce for Class 11 and 12."},400);
+  if(cls<=10&&stream)return json({error:"Stream is not required for Classes 6 to 10."},400);
+  const expected=env.SCHOOL_DEMO_ACCESS_CODE||SHARED_SCHOOL_ID;
+  if(!constantTimeEqual(schoolId,expected))return json({error:"Incorrect School ID. Please check and try again."},401);
+  const student={full_name:name,class_number:cls,roll_number:roll,school_id:schoolId,stream:cls>=11?stream:""};
+  const token=await sign({type:"demo_student",...student,exp:Date.now()+24*60*60*1000},env.AUTH_SECRET);
+  return json({ok:true,student},200,{"Set-Cookie":"accsbv_demo_session="+token+"; Max-Age=86400; Path=/; HttpOnly; Secure; SameSite=Lax"});
+ }
+ if(p==="/api/demo/session"&&req.method==="GET"){
+  if(!env.AUTH_SECRET)return json({error:"Demo session unavailable."},503);
+  const token=requestCookie(req,"accsbv_demo_session"),session=await verify(token,env.AUTH_SECRET);
+  if(!session||session.type!=="demo_student")return json({error:"No active demo session."},401);
+  return json({student:{full_name:session.full_name,class_number:session.class_number,roll_number:session.roll_number,school_id:session.school_id,stream:session.stream||""}});
+ }
+ if(p==="/api/demo/logout"&&req.method==="POST"){
+  return json({ok:true},200,{"Set-Cookie":"accsbv_demo_session=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; Secure; SameSite=Lax"});
+ }
+ if(p==="/api/announcements"&&req.method==="GET"){
+  const cls=Number(u.searchParams.get("class")),language=text(u.searchParams.get("language"),8);
+  if(!Number.isInteger(cls)||cls<6||cls>12)return json({error:"Choose a class between 6 and 12."},400);
+  const q=await env.DB.prepare("SELECT id,title_en,title_hi,body_en,body_hi,class_number,created_at FROM announcements WHERE is_published=1 AND (class_number=? OR class_number IS NULL) ORDER BY created_at DESC LIMIT 50").bind(cls).all();
+  return json({announcements:q.results||[],language});
+ }
  if(p==="/api/admin/status"&&req.method==="GET"){
   const n=await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_users").first();
   return json({initialized:Number(n.n)>0});
